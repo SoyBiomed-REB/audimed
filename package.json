@@ -1,0 +1,27 @@
+{
+  "name": "biomed-reb-tauri",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build --no-bundle",
+    "desktop:installer": "tauri build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\postbuild.ps1",
+    "cert:generar": "powershell -NoProfile -ExecutionPolicy Bypass -File certs\\generar-certificado.ps1",
+    "cert:confiar": "powershell -NoProfile -ExecutionPolicy Bypass -File certs\\instalar-certificado-confianza.ps1"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,3249 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BIOMED-REB — Evaluación y reposición de equipos médicos (REB)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+
+<body>
+
+  <!-- ==========================================================================
+       PANTALLA DE ACCESO Y AUTENTICACIÓN (LOGIN AUDIMED)
+       ========================================================================== -->
+  <div id="auth-login-overlay" class="auth-login-overlay">
+    <div class="auth-split-layout">
+      <!-- Panel Izquierdo: Identidad Institucional -->
+      <aside class="auth-brand-panel">
+        <div class="auth-brand-top">
+          <img src="/LogoU2.png" alt="Universidad Privada del Valle" class="auth-seal-logo"
+            onerror="this.onerror=null; this.src='LogoU1.png';">
+          <div class="auth-inst-meta">
+            <span class="auth-inst-uni">Universidad Privada del Valle</span>
+            <span class="auth-inst-hosp">Hospital del Niño</span>
+          </div>
+        </div>
+
+        <div class="auth-brand-center">
+          <div class="auth-accent-rule"></div>
+          <h2 class="auth-system-title">BIOMED-REB</h2>
+          <p class="auth-system-subtitle">
+            Plataforma de inventario técnico, auditoría y evaluación cuantitativa para reemplazo de equipamiento biomédico.
+          </p>
+        </div>
+
+        <div class="auth-brand-bottom">
+          <span>Ingeniería Biomédica</span>
+          <span>Método de evaluación y reposición • UGEM</span>
+        </div>
+      </aside>
+
+      <!-- Panel Derecho: Formulario de Acceso -->
+      <main class="auth-form-panel">
+        <div class="auth-form-container">
+          <!-- Cabecera compacta solo para ventanas estrechas -->
+          <div class="auth-mobile-brand">
+            <img src="/LogoU1.png" alt="BIOMED-REB" class="auth-mobile-logo"
+              onerror="this.onerror=null; this.src='LogoU1.png';">
+            <div>
+              <div class="auth-mobile-title">BIOMED-REB</div>
+              <div class="auth-mobile-sub">Hospital del Niño • Ingeniería Biomédica</div>
+            </div>
+          </div>
+
+          <div class="auth-form-header">
+            <h1 class="auth-form-heading">Iniciar sesión</h1>
+            <p class="auth-form-subheading">Ingresa tus credenciales para acceder al sistema.</p>
+          </div>
+
+          <!-- Banner de Error Dinámico -->
+          <div class="auth-error-banner" id="auth-error-banner" style="display: none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span id="auth-error-msg">Credenciales incorrectas.</span>
+          </div>
+
+          <!-- Formulario de Acceso -->
+          <form id="auth-form" class="auth-form" onsubmit="return false;">
+            <div class="auth-input-group">
+              <label for="auth-input-user">Usuario</label>
+              <div class="auth-input-wrap">
+                <input type="text" id="auth-input-user" class="auth-input" value="" autocomplete="username"
+                  placeholder="Nombre de usuario">
+              </div>
+            </div>
+
+            <div class="auth-input-group">
+              <label for="auth-input-pwd">Contraseña</label>
+              <div class="auth-input-wrap">
+                <input type="password" id="auth-input-pwd" class="auth-input auth-input-pwd"
+                  autocomplete="current-password" placeholder="••••••••">
+                <button type="button" class="auth-pwd-toggle" id="auth-pwd-toggle" title="Mostrar u ocultar contraseña">
+                  <svg id="auth-eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.9">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-options-row">
+              <label class="auth-remember-label">
+                <input type="checkbox" id="auth-remember-check">
+                <span>Recordar sesión en este equipo</span>
+              </label>
+            </div>
+
+            <button type="submit" class="auth-submit-btn" id="btn-auth-submit">
+              Ingresar
+            </button>
+          </form>
+
+          <p class="auth-form-footnote">
+            Acceso interno exclusivo para personal autorizado de Ingeniería Biomédica.
+          </p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- BARRA SUPERIOR DE NAVEGACIÓN Y APLICACIÓN (FULL-WIDTH STICKY) -->
+  <header class="app-global-topbar" id="app-global-topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left" onclick="window.cambiarPestana('tab-inicio')" title="Ir a Inicio"
+        style="cursor: pointer;">
+        <img src="/LogoU1.png" alt="BIOMED-REB" class="topbar-logo"
+          onerror="this.onerror=null; this.src='LogoU1.png';">
+        <div class="topbar-brand-texts">
+          <span class="topbar-brand-name">BIOMED-REB</span>
+          <span class="topbar-brand-dept">Ingeniería Biomédica</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Ayuda: glosario de términos y modo de lectura -->
+        <button type="button" class="btn-topbar-help" id="btn-abrir-glosario"
+          title="Glosario: explica los términos de la norma con palabras claras" aria-label="Abrir glosario de términos">
+          <span aria-hidden="true">?</span><span>Glosario</span>
+        </button>
+        <button type="button" class="btn-topbar-help" id="btn-modo-lectura" aria-pressed="false"
+          title="Vista simplificada: nombres claros, sin códigos ni fórmulas. Clic para ver detalles técnicos.">
+          <span aria-hidden="true">◐</span><span class="modo-lectura-texto">Modo experto</span>
+        </button>
+
+        <!-- Botón de acceso del administrador a cuentas y permisos -->
+        <button type="button" class="btn-topbar-panel" id="btn-topbar-panel-control"
+          onclick="window.cambiarPestana('tab-control-maestro')" style="display: none;"
+          title="Abrir cuentas, permisos y registro de auditoría">
+          <span>Cuentas y permisos</span>
+        </button>
+
+        <!-- Verificador de firma digital e integridad (aplicación de escritorio) -->
+        <button type="button" class="btn-topbar-verificar" id="btn-topbar-verificar"
+          title="Verificar firma digital e integridad del instalador">
+          <span>Verificar instalación</span>
+        </button>
+
+        <!-- Perfil del Usuario Logueado -->
+        <div class="user-profile-capsule" id="user-profile-capsule">
+          <div class="user-capsule-avatar" id="user-capsule-avatar">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div class="user-capsule-details">
+            <strong class="user-capsule-name" id="user-capsule-name">Ing. Biomédico Administrador</strong>
+            <div class="user-capsule-meta">
+              <span class="user-capsule-role-badge" id="user-capsule-role-badge">Administrador</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="topbar-divider"></div>
+
+        <button type="button" class="btn-user-logout" id="btn-user-logout" title="Cerrar la sesión actual">
+          <span>Salir</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-container">
+
+    <!-- PESTAÑA: PANEL DE CONTROL Y AUDITORÍA MAESTRO -->
+    <section id="tab-control-maestro" class="tab-content">
+      <!-- ENCABEZADO DEL PANEL DE CONTROL -->
+      <div class="control-admin-banner">
+        <div>
+          <span class="page-eyebrow">Administración y Auditoría</span>
+          <h2 class="page-title">Panel de cuentas y permisos</h2>
+          <p class="page-subtitle">
+            Gestión de cuentas hospitalarias, asignación de permisos y registro cronológico de operaciones.
+          </p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button type="button" class="btn btn-sm" id="btn-refrescar-panel-control">
+            Actualizar datos
+          </button>
+        </div>
+      </div>
+
+      <!-- PANEL DE SINCRONIZACION -->
+      <div class="control-admin-banner" style="margin-top: 18px;">
+        <div>
+          <span class="page-eyebrow">Sincronizacion en tiempo real</span>
+          <h2 class="page-title" style="font-size: 18px;">Configuracion de sincronizacion</h2>
+          <p class="page-subtitle">
+            Modo LAN (computadora maestra) + Firebase (nube). Mantener localStorage como cache local.
+          </p>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
+        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
+          <label style="font-weight: 600; font-size: 13px;">Modo de sincronizacion</label>
+          <select id="sync-modo" style="width: 100%; margin-top: 6px; padding: 6px;">
+            <option value="offline">Offline (solo esta computadora)</option>
+            <option value="lan">LAN (maestra local)</option>
+            <option value="cloud">Nube (Firebase)</option>
+            <option value="hybrid">Hibrido (LAN + Firebase)</option>
+          </select>
+        </div>
+        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
+          <label style="font-weight: 600; font-size: 13px;">Hospital (maestro)</label>
+          <input type="password" id="sync-hospital-pass" placeholder="Contrasena del hospital" style="width: 100%; margin-top: 6px; padding: 6px;">
+          <input type="text" id="sync-hospital-id" placeholder="ID del hospital (auto)" style="width: 100%; margin-top: 6px; padding: 6px;" readonly>
+        </div>
+      </div>
+      <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; margin-bottom: 18px;">
+        <label style="font-weight: 600; font-size: 13px;">Configuracion Firebase (JSON)</label>
+        <textarea id="sync-firebase-config" rows="4" style="width: 100%; margin-top: 6px; font-family: monospace; font-size: 11px;" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"..."}'></textarea>
+      </div>
+      <div style="display: flex; gap: 8px; margin-bottom: 18px;">
+        <button type="button" class="btn btn-primary" id="btn-sync-guardar">Guardar configuracion</button>
+        <button type="button" class="btn btn-sm" id="btn-sync-activar-firebase">Activar Firebase</button>
+        <button type="button" class="btn btn-sm" id="btn-sync-desactivar-firebase">Desactivar Firebase</button>
+        <button type="button" class="btn btn-sm" id="btn-sync-convertir-maestro">Convertir en maestro (LAN)</button>
+      </div>
+      <div id="sync-status" style="font-size: 12px; color: #64748b; padding: 8px; background: #f8fafc; border-radius: 6px;">Estado: sin configurar</div>
+
+      <!-- KPIS DEL PANEL DE CONTROL -->
+      <div class="control-kpi-grid">
+        <div class="control-kpi-card" data-tooltip-title="Total de Cuentas"
+          data-tooltip="Cantidad total de cuentas institucionales creadas en BIOMED-REB para administrar o consultar el sistema.">
+          <div class="control-kpi-content">
+            <span class="control-kpi-label" data-tooltip-badge data-tooltip-title="Usuarios Registrados"
+              data-tooltip="Cuentas activas o suspendidas habilitadas en la plataforma hospitalaria.">Usuarios
+              registrados</span>
+            <strong class="control-kpi-num" id="ctrl-kpi-total-usuarios">4</strong>
+            <span class="control-kpi-sub">Cuentas hospitalarias</span>
+          </div>
+        </div>
+
+        <div class="control-kpi-card" data-tooltip-title="Edición completa"
+          data-tooltip="Puede crear, editar y dar de baja equipos, importar archivos, ajustar el índice y administrar cuentas.">
+          <div class="control-kpi-content">
+            <span class="control-kpi-label" data-tooltip-badge data-tooltip-title="Edición completa"
+              data-tooltip="Nivel máximo: catálogo completo, ajuste manual del índice, bajas y gestión de usuarios.">Edición
+              completa</span>
+            <strong class="control-kpi-num text-brand" id="ctrl-kpi-editables">1</strong>
+            <span class="control-kpi-sub">Privilegios de administrador</span>
+          </div>
+        </div>
+
+        <div class="control-kpi-card" data-tooltip-title="Uso diario"
+          data-tooltip="Personal biomédico que evalúa equipos, adjunta fotos, genera informes y consulta formularios, sin editar el catálogo directamente.">
+          <div class="control-kpi-content">
+            <span class="control-kpi-label" data-tooltip-badge data-tooltip-title="Uso diario"
+              data-tooltip="Perfil técnico de trabajo: evalúa equipos y emite informes; dar de baja requiere clave de seguridad.">Uso
+              diario</span>
+            <strong class="control-kpi-num" id="ctrl-kpi-operativos">1</strong>
+            <span class="control-kpi-sub">Personal técnico activo</span>
+          </div>
+        </div>
+
+        <div class="control-kpi-card" data-tooltip-title="Solo consulta"
+          data-tooltip="Auditores y jefaturas pueden ver el inventario y descargar informes, sin modificar ni eliminar equipos.">
+          <div class="control-kpi-content">
+            <span class="control-kpi-label" data-tooltip-badge data-tooltip-title="Solo consulta"
+              data-tooltip="Acceso de revisión del inventario, formularios y exportación de informes.">Solo
+              consulta</span>
+            <strong class="control-kpi-num" id="ctrl-kpi-lectura">2</strong>
+            <span class="control-kpi-sub">Auditores y supervisión</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- APARTADO 1: LISTA DE USUARIOS Y NIVEL DE ACCESO -->
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Cuentas y permisos"
+              data-tooltip="Asigne permisos claros: edición completa, uso diario o solo consulta. También puede suspender cuentas."><a href="#"
+                data-glosario-termino="Edición completa" style="color: inherit; text-decoration: none;">¿Qué significa cada nivel?</a>
+              &nbsp; Cuentas del hospital</span>
+            <p class="inventario-subtitle">Edición completa · Uso diario · Solo consulta</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-abrir-modal-nuevo-usuario">
+            + Registrar nuevo usuario
+          </button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table-inventario">
+            <thead>
+              <tr>
+                <th data-tooltip-title="Usuario / Funcionario"
+                  data-tooltip="Nombre completo del funcionario e identificador único (@usuario) requerido en la pantalla de acceso.">
+                  Usuario / Funcionario</th>
+                <th data-tooltip-title="Cargo / Especialidad"
+                  data-tooltip="Función o departamento hospitalario al que pertenece la cuenta (ej. Ingeniería Clínica, Auditoría, Quirófanos).">
+                  Cargo / Especialidad</th>
+                <th data-tooltip-title="Tipo de cuenta"
+                  data-tooltip="Administrador (acceso al panel de cuentas) o personal biomédico.">
+                  Tipo de cuenta</th>
+                <th style="min-width: 220px;" data-tooltip-title="Permisos"
+                  data-tooltip="Edición completa, uso diario o solo consulta. Consulte el glosario para ver cada uno.">
+                  Permisos</th>
+                <th data-tooltip-title="Estado de Cuenta"
+                  data-tooltip="Activo permite ingresar al sistema; Inactivo bloquea temporalmente la cuenta sin eliminar su historial.">
+                  Estado</th>
+                <th data-tooltip-title="Último Acceso"
+                  data-tooltip="Fecha y hora de la última autenticación exitosa registrada por este usuario.">Último
+                  Acceso</th>
+                <th data-tooltip-title="Acciones de Usuario"
+                  data-tooltip="Botones para habilitar/deshabilitar el acceso o dar de baja cuentas no inmutables.">
+                  Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-usuarios-control">
+              <tr>
+                <td colspan="7" style="text-align: center; padding: 20px; color: #6b7280;">Cargando usuarios...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- APARTADO 2: REGISTRO DE ÚLTIMOS CAMBIOS Y AUDITORÍA (CON HORAS Y FECHAS) -->
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Trazabilidad y Auditoría"
+              data-tooltip="Bitácora inmutable de acciones críticas: altas, bajas, cálculos manuales, importaciones y cambios de permisos.">Trazabilidad
+              de Auditoría y Cambios</span>
+            <p class="inventario-subtitle">Historial cronológico de operaciones con fecha, hora, responsable y módulo</p>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <div class="form-group" style="margin-bottom: 0; min-width: 180px;">
+              <select id="filtro-modulo-auditoria" style="font-size: 12.5px; height: 34px;">
+                <option value="">Todos los módulos</option>
+                <option value="Inventario">Inventario</option>
+                <option value="Calculadora REB">Analizador de Equipos</option>
+                <option value="Documentación">Documentación / Anexos</option>
+                <option value="Seguridad / Acceso">Seguridad / Acceso</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-limpiar-historial-auditoria"
+              data-tooltip-title="Reiniciar Registro"
+              data-tooltip="Limpia las entradas visibles del historial de auditoría local.">
+              Limpiar registro
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table-inventario">
+            <thead>
+              <tr>
+                <th style="width: 170px;" data-tooltip-title="Fecha y Hora"
+                  data-tooltip="Marca de tiempo exacta en formato institucional en que se ejecutó la operación.">Fecha y
+                  Hora</th>
+                <th style="width: 220px;" data-tooltip-title="Responsable / Usuario"
+                  data-tooltip="Nombre, cargo y usuario autenticado que ejecutó la acción registrada.">Responsable /
+                  Usuario</th>
+                <th style="width: 160px;" data-tooltip-title="Módulo del Sistema"
+                  data-tooltip="Sección donde ocurrió el evento: Inventario, Calculadora REB, Documentación o Seguridad.">
+                  Módulo</th>
+                <th style="min-width: 220px;" data-tooltip-title="Acción Realizada"
+                  data-tooltip="Resumen de la operación efectuada (ej. Evaluación Guardada, Baja de Equipo, Cambio de Nivel).">
+                  Acción Realizada</th>
+                <th data-tooltip-title="Detalles Técnicos"
+                  data-tooltip="Código de equipo, parámetros ajustados, resultado REB o justificación técnica de respaldo.">
+                  Detalles Técnicos</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-auditoria-control">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 20px; color: #6b7280;">Cargando registro de
+                  auditoría...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: INICIO (PÁGINA PRINCIPAL) -->
+    <section id="tab-inicio" class="tab-content active">
+      <!-- ENCABEZADO DEL ESPACIO DE TRABAJO -->
+      <div class="workspace-page-header">
+        <div>
+          <span class="page-eyebrow">Hospital del Niño • Unidad de Ingeniería Biomédica</span>
+          <h1 class="page-title">Evaluación y reposición de equipos médicos</h1>
+          <p class="page-subtitle">
+            Inventario hospitalario, prioridades de reposición y proyección de inversión, conforme al método de la Unidad de Gestión de Equipamiento Médico (Resolución Ministerial N° 0129/2026).
+          </p>
+        </div>
+      </div>
+
+      <!-- CRITERIOS OFICIALES DE PRIORIZACIÓN REB -->
+      <div class="card-box home-priority-panel">
+        <div class="card-title">
+          <span data-tooltip-badge data-tooltip-title="Índice de prioridad de reposición"
+            data-tooltip="Puntaje que combina soporte técnico, costos, vida útil y riesgo clínico para decidir qué equipos se reponen primero (índice REB).">Clasificación
+            y plazos de reposición</span>
+          <span class="card-title-meta solo-experto"
+            data-tooltip-title="Cómo se calcula el índice (REB)"
+            data-tooltip="Índice = soporte (SM) + costos (C) + vida útil (VU) + riesgo clínico (R).">REB = SM + C + VU + R</span>
+          <span class="card-title-meta solo-basico">Soporte + costos + vida útil + riesgo</span>
+        </div>
+
+        <!-- Barra proporcional de distribución del parque biomédico -->
+        <div class="priority-dist-bar" aria-label="Distribución de equipos por grupo de prioridad">
+          <div class="priority-dist-seg seg-g1" id="dist-bar-g1" style="width: 25%;"></div>
+          <div class="priority-dist-seg seg-g2" id="dist-bar-g2" style="width: 25%;"></div>
+          <div class="priority-dist-seg seg-g3" id="dist-bar-g3" style="width: 25%;"></div>
+          <div class="priority-dist-seg seg-g4" id="dist-bar-g4" style="width: 25%;"></div>
+        </div>
+
+        <!-- Matriz técnica de clasificación (4 filas limpias, clicables para filtrar) -->
+        <div class="priority-ledger">
+          <div class="priority-ledger-head">
+            <span>Nivel de prioridad</span>
+            <span>Rango del índice</span>
+            <span>Acción y criterio técnico</span>
+            <span style="text-align: right;">Equipos</span>
+          </div>
+
+          <!-- G1 -->
+          <div class="priority-ledger-row" onclick="window.abrirInventarioGrupo('G1')"
+            title="Ver equipos del Grupo 1 en el inventario"
+            data-tooltip-title="Grupo 1 (G1) — Prioridad urgente"
+            data-tooltip="Equipos con REB > 1.0: obsolescencia crítica, falta de repuestos, fallas reiteradas o costo de reparación >50% del valor. Requieren baja patrimonial y reemplazo inmediato.">
+            <div class="pl-col-group">
+              <span class="pl-swatch swatch-g1"></span>
+              <div class="pl-group-text">
+                <strong>Reposición inmediata</strong>
+                <span class="solo-experto">G1</span>
+              </div>
+            </div>
+            <div class="pl-col-range solo-experto">REB &gt; 1.0</div>
+            <div class="pl-col-action">
+              <strong>Reemplazo urgente e inmediato</strong>
+              <span>Alto tiempo fuera de servicio, sin soporte técnico o costos de reparación excesivos.</span>
+            </div>
+            <div class="pl-col-metric">
+              <strong id="home-count-g1">0 equipos</strong>
+              <span id="home-pct-g1">0%</span>
+            </div>
+          </div>
+
+          <!-- G2 -->
+          <div class="priority-ledger-row" onclick="window.abrirInventarioGrupo('G2')"
+            title="Ver equipos del Grupo 2 en el inventario"
+            data-tooltip-title="Grupo 2 (G2) — Prioridad alta"
+            data-tooltip="Equipos con 0.75 ≤ REB ≤ 1.0: se aproximan al fin de su vida útil o elevan costos correctivos. Planificar reposición dentro de 1 año.">
+            <div class="pl-col-group">
+              <span class="pl-swatch swatch-g2"></span>
+              <div class="pl-group-text">
+                <strong>En 1 año</strong>
+                <span class="solo-experto">G2</span>
+              </div>
+            </div>
+            <div class="pl-col-range solo-experto">0.75 ≤ REB ≤ 1.0</div>
+            <div class="pl-col-action">
+              <strong>Reemplazo en el próximo año</strong>
+              <span>Fase final de vida útil o fallas crecientes. Programar inclusión en presupuesto anual.</span>
+            </div>
+            <div class="pl-col-metric">
+              <strong id="home-count-g2">0 equipos</strong>
+              <span id="home-pct-g2">0%</span>
+            </div>
+          </div>
+
+          <!-- G3 -->
+          <div class="priority-ledger-row" onclick="window.abrirInventarioGrupo('G3')"
+            title="Ver equipos del Grupo 3 en el inventario"
+            data-tooltip-title="Grupo 3 (G3) — Prioridad media"
+            data-tooltip="Equipos con 0.50 ≤ REB < 0.75: estabilidad funcional y soporte aceptable. Mantener rutina preventiva y reevaluar en 2 años.">
+            <div class="pl-col-group">
+              <span class="pl-swatch swatch-g3"></span>
+              <div class="pl-group-text">
+                <strong>En 2 años</strong>
+                <span class="solo-experto">G3</span>
+              </div>
+            </div>
+            <div class="pl-col-range solo-experto">0.50 ≤ REB &lt; 0.75</div>
+            <div class="pl-col-action">
+              <strong>Condiciones aceptables</strong>
+              <span>Equipamiento operativo estable con mantenimiento preventivo. Reevaluación en 2 años.</span>
+            </div>
+            <div class="pl-col-metric">
+              <strong id="home-count-g3">0 equipos</strong>
+              <span id="home-pct-g3">0%</span>
+            </div>
+          </div>
+
+          <!-- G4 -->
+          <div class="priority-ledger-row" onclick="window.abrirInventarioGrupo('G4')"
+            title="Ver equipos del Grupo 4 en el inventario"
+            data-tooltip-title="Grupo 4 (G4) — Prioridad baja"
+            data-tooltip="Equipos con REB < 0.50: tecnología en óptimo estado, alta disponibilidad clínica y bajo riesgo. Reevaluación cada 4 años.">
+            <div class="pl-col-group">
+              <span class="pl-swatch swatch-g4"></span>
+              <div class="pl-group-text">
+                <strong>En 4 años</strong>
+                <span class="solo-experto">G4</span>
+              </div>
+            </div>
+            <div class="pl-col-range solo-experto">REB &lt; 0.50</div>
+            <div class="pl-col-action">
+              <strong>Buenas condiciones operativas</strong>
+              <span>Tecnología en óptimo estado de funcionamiento y disponibilidad. Reevaluación cada 4 años.</span>
+            </div>
+            <div class="pl-col-metric">
+              <strong id="home-count-g4">0 equipos</strong>
+              <span id="home-pct-g4">0%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MÓDULOS PRINCIPALES DEL SISTEMA -->
+      <div class="home-modules-grid">
+        <div class="home-module-card" onclick="window.cambiarPestana('tab-inventario')"
+          title="Ir a Inventario Técnico Biomédico">
+          <div class="home-mod-content">
+            <h4 class="home-mod-title">Inventario Técnico Biomédico</h4>
+            <p class="home-mod-desc">Catálogo completo de equipos con códigos patrimoniales, filtro por áreas hospitalarias, ficha técnica y vinculación de anexos UGEM.</p>
+          </div>
+          <div class="home-mod-action">
+            <span>Abrir inventario</span>
+          </div>
+        </div>
+
+        <div class="home-module-card" onclick="window.cambiarPestana('tab-calculadora')"
+          title="Abrir Analizador de Equipos">
+          <div class="home-mod-content">
+            <h4 class="home-mod-title">Analizador de Equipos</h4>
+            <p class="home-mod-desc">Cálculo paramétrico de Soporte de Mantenimiento (SM), Costos (C), Vida Útil (VU) y Factor de Riesgo Clínico (R) por equipo.</p>
+          </div>
+          <div class="home-mod-action">
+            <span>Abrir analizador</span>
+          </div>
+        </div>
+
+        <div class="home-module-card" onclick="window.cambiarPestana('tab-informes')"
+          title="Ver Informes Técnicos y Presupuesto">
+          <div class="home-mod-content">
+            <h4 class="home-mod-title">Informes Técnicos y Presupuesto</h4>
+            <p class="home-mod-desc">Emisión de dictámenes individuales en PDF para auditoría, exportación de matrices en Excel y proyección presupuestaria por grupo.</p>
+          </div>
+          <div class="home-mod-action">
+            <span>Ir a informes y proyección</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: INVENTARIO -->
+    <section id="tab-inventario" class="tab-content">
+      <!-- LAYOUT DEL CATÁLOGO CON PANEL LATERAL DE ÁREAS HOSPITALARIAS -->
+      <div class="inventario-layout-wrapper">
+        <!-- PANEL LATERAL DE ÁREAS DEL HOSPITAL -->
+        <aside class="inventario-areas-sidebar" id="sidebar-areas-hospital">
+          <div class="areas-sidebar-header">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <div>
+                <h4 class="areas-sidebar-title">Áreas del Hospital</h4>
+                <span class="areas-sidebar-sub">Zonas registradas</span>
+              </div>
+              <span id="badge-total-areas" class="badge-areas-total">
+                0 áreas
+              </span>
+            </div>
+          </div>
+
+          <div class="areas-search-wrap">
+            <input type="text" id="filtro-areas-input" class="areas-search-input" placeholder="Filtrar área...">
+          </div>
+
+          <div class="areas-lista-scroll" id="lista-areas-hospital">
+            <div style="text-align: center; padding: 20px 10px; color: #6b7280; font-size: 12px;">
+              Cargando áreas...
+            </div>
+          </div>
+        </aside>
+
+        <!-- CONTENIDO PRINCIPAL: CATÁLOGO -->
+        <main class="inventario-catalogo-container">
+          <div class="card-box" style="margin-bottom: 0;">
+            <!-- BANNER DE ÁREA SELECCIONADA -->
+            <div id="banner-filtro-area-activa" class="area-active-banner" style="display: none;">
+              <div style="display: flex; align-items: center; gap: 7px;">
+                <span>Área activa: <strong id="texto-area-activa-banner">—</strong> (<span
+                    id="texto-area-count-banner">0</span> equipos)</span>
+              </div>
+              <button type="button" class="btn btn-sm" onclick="window.seleccionarAreaFiltro('')">
+                Mostrar todas las áreas
+              </button>
+            </div>
+
+            <div class="card-title">
+              <div>
+                <span class="inventario-title-main" data-tooltip-badge
+                  data-tooltip-title="Catálogo de Equipamiento Biomédico"
+                  data-tooltip="Registro maestro de dispositivos médicos conforme al Anexo 3 de la Norma Nacional R.M. N° 0129/2026. Haga clic sobre cualquier fila para ver su ficha completa, fotografía y anexos.">Catálogo
+                  de Equipamiento Biomédico</span>
+                <p class="inventario-subtitle">Inventario oficial de tecnología médica y clasificación REB</p>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input type="file" id="input-importar-anexo3" accept=".xlsx, .xls" style="display: none;">
+                <button class="btn" id="btn-importar-anexo3">
+                  <span>Importar inventario</span>
+                </button>
+                <button class="btn btn-primary" id="btn-nuevo-equipo">
+                  <span>+ Nuevo equipo</span>
+                </button>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;">
+              <input type="text" id="filtro-buscar"
+                placeholder="Buscar por nombre, código, marca o modelo (tolera acentos, sinónimos y faltas)..."
+                style="flex: 1; min-width: 250px;">
+              <select id="filtro-grupo" style="width: 170px;">
+                <option value="">Todos los Grupos</option>
+                <option value="G1">Grupo 1 (G1 - Inmediato)</option>
+                <option value="G2">Grupo 2 (G2 - 1 Año)</option>
+                <option value="G3">Grupo 3 (G3 - 2 Años)</option>
+                <option value="G4">Grupo 4 (G4 - 4 Años)</option>
+              </select>
+              <button class="btn" id="btn-exportar-matriz" style="display: inline-flex; align-items: center; gap: 7px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                  <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
+                <span>Descargar Excel Consolidado</span>
+              </button>
+            </div>
+
+            <!-- BARRA DE BAJAS MÚLTIPLES (solo se muestra en modo Maestro con clave exclusiva) -->
+            <div id="barra-eliminacion-masiva" class="barra-eliminacion-masiva" style="display: none;">
+              <div class="bulk-icono" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+              <div style="flex: 1; min-width: 180px;">
+                <strong>Modo de bajas múltiples activado</strong>
+                <div class="bulk-subtitulo" id="bulk-contador">0 equipos seleccionados</div>
+              </div>
+              <button type="button" class="btn btn-sm" id="btn-bulk-seleccionar-todos">Seleccionar todo el filtro</button>
+              <button type="button" class="btn btn-sm" id="btn-bulk-deseleccionar">Deseleccionar</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-bulk-eliminar" disabled>Eliminar seleccionados</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-bulk-salir">Salir del modo</button>
+            </div>
+
+            <div class="table-responsive">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-tooltip-title="N° Correlativo"
+                      data-tooltip="Número de orden secuencial del equipo biomédico en la vista actual del catálogo.">
+                      <input type="checkbox" id="chk-seleccionar-todos" style="display: none; margin-right: 6px;"
+                        title="Seleccionar todos los equipos del filtro actual">
+                      <span id="lbl-numero-columna">No.</span>
+                    </th>
+                    <th data-tooltip-title="Código Institucional / Patrimonial"
+                      data-tooltip="Identificador oficial único de inventario asignado por Activos Fijos y la Unidad de Gestión de Equipamiento Médico (Anexo 3).">
+                      Cód. Institucional</th>
+                    <th data-tooltip-title="Nombre del Equipo"
+                      data-tooltip="Denominación técnica genérica oficial del dispositivo médico. Haga clic para abrir su ficha y fotografía.">
+                      Nombre del Equipo</th>
+                    <th data-tooltip-title="Marca / Modelo"
+                      data-tooltip="Fabricante comercial y modelo técnico especificado en la placa del equipo y su Ficha Técnica (Anexo 5).">
+                      Marca / Modelo</th>
+                    <th data-tooltip-title="Número de Serie"
+                      data-tooltip="Identificador único de fábrica para trazabilidad de mantenimientos, contratos y garantías.">
+                      Serie</th>
+                    <th data-tooltip-title="Costo de Adquisición (CA)"
+                      data-tooltip="Valor original de compra o reposición del equipo en Bolivianos [Bs]. Base para calcular la relación de costos frente al umbral del 50%.">
+                      Costo CA (Bs)</th>
+                    <th data-tooltip-title="Antigüedad Real (ER)"
+                      data-tooltip="Años transcurridos desde la fecha de fabricación o puesta en servicio del equipo hasta el año actual.">
+                      Antigüedad</th>
+                    <th data-tooltip-title="Grupo de Prioridad (G1 – G4)"
+                      data-tooltip="Clasificación oficial según puntaje REB: G1 (>1.0) Urgente; G2 (0.75–1.0) En 1 año; G3 (0.50–0.75) En 2 años; G4 (<0.50) En 4 años.">
+                      Grupo</th>
+                    <th data-tooltip-title="Acciones sobre Registro"
+                      data-tooltip="Permite dar de baja patrimonial al equipo previa validación con Clave de Seguridad autorizada.">
+                      Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-inventario">
+                  <tr>
+                    <td colspan="9" style="text-align: center;">Cargando inventario...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </main>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 2: ANALIZADOR DE EQUIPOS (REB) -->
+    <section id="tab-calculadora" class="tab-content">
+      <div class="card-box anlz-shell-card">
+        <!-- CABECERA DEL ANALIZADOR -->
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Analizador de equipos"
+              data-tooltip="Calcula el índice de prioridad con soporte técnico, costos, vida útil y riesgo clínico, según la Resolución Ministerial N° 0129/2026.">Analizador
+              de equipos</span>
+            <p class="inventario-subtitle">Diagnóstico técnico de soporte, costos, vida útil y riesgo clínico por equipo</p>
+          </div>
+          <div class="anlz-nav-seq">
+            <span class="anlz-match-count" id="calc-buscar-count">0 equipos</span>
+            <button type="button" class="btn btn-sm" id="btn-calc-prev" title="Equipo anterior">← Anterior</button>
+            <button type="button" class="btn btn-sm" id="btn-calc-next" title="Siguiente equipo">Siguiente →</button>
+          </div>
+        </div>
+
+        <!-- SELECTOR INTELIGENTE DE EQUIPO (BUSCADOR + SELECTOR) -->
+        <div class="anlz-selector-bar">
+          <div class="form-group anlz-search-group">
+            <label for="calc-buscar-equipo">Buscar equipo</label>
+            <input type="text" id="calc-buscar-equipo"
+              placeholder="Filtrar por código, nombre, marca, serie o área...">
+          </div>
+          <div class="form-group anlz-select-group">
+            <label for="calc-select-equipo">Equipo seleccionado</label>
+            <select id="calc-select-equipo">
+              <option value="">-- Seleccionar equipo del inventario --</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- TIRA CONTEXTUAL DEL EQUIPO ACTIVO -->
+        <div class="anlz-context-strip" id="calc-equipo-contexto">
+          <div class="anlz-ctx-items">
+            <div class="anlz-ctx-cell">
+              <span class="anlz-ctx-lbl">Área hospitalaria</span>
+              <strong class="anlz-ctx-val" id="ctx-eq-area">—</strong>
+            </div>
+            <div class="anlz-ctx-cell">
+              <span class="anlz-ctx-lbl">Marca / Modelo</span>
+              <strong class="anlz-ctx-val" id="ctx-eq-marca">—</strong>
+            </div>
+            <div class="anlz-ctx-cell">
+              <span class="anlz-ctx-lbl">N° de Serie</span>
+              <strong class="anlz-ctx-val anlz-mono" id="ctx-eq-serie">—</strong>
+            </div>
+            <div class="anlz-ctx-cell">
+              <span class="anlz-ctx-lbl">Estado operativo</span>
+              <span id="ctx-eq-estado" class="badge-status">—</span>
+            </div>
+            <div class="anlz-ctx-cell">
+              <span class="anlz-ctx-lbl">Fuente de datos</span>
+              <span id="ctx-eq-fuente" class="badge-status">—</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-calc-ver-ficha" title="Abrir ficha técnica, foto y anexos">
+            Ver ficha técnica
+          </button>
+        </div>
+
+        <!-- EVIDENCIA POR PARÁMETRO: CADA VALOR INDICA SU ORIGEN Y SU RESPALDO -->
+        <details class="anlz-evidencia-section" id="anlz-evidencia-wrapper">
+          <summary class="anlz-evidencia-summary">
+            <span>Evidencia de los parámetros del cálculo</span>
+            <span class="anlz-evidencia-resumen" id="anlz-evidencia-resumen">—</span>
+          </summary>
+          <div class="anlz-evidencia-body">
+            <p class="anlz-evidencia-nota" id="anlz-evidencia-nota">
+              La evidencia se deriva del inventario y de los anexos vinculados.
+            </p>
+            <div id="anlz-evidencia-parametros" class="anlz-evidencia-content">
+              <div class="anlz-evidencia-empty">Seleccione un equipo para consultar el origen de cada parámetro.</div>
+            </div>
+            <div class="anlz-evidencia-actions">
+              <button type="button" class="btn btn-sm" id="btn-calc-completar-anexos"
+                title="Abrir Formularios para completar anexos y orden de trabajo del equipo">
+                Completar anexos y orden de trabajo
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-calc-evidencia-pdf"
+                title="Descargar el informe técnico con el desarrollo y los parámetros del cálculo">
+                Descargar informe técnico
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- HISTORIAL DE EVALUACIONES GUARDADAS PARA EL EQUIPO -->
+        <section class="anlz-eval-history-section">
+          <div class="anlz-eval-history-head">
+            <div>
+              <span class="anlz-section-mini-head">Historial de evaluaciones del equipo</span>
+              <p>Registro cronológico con evaluador, origen, índice REB, grupo y variación frente a la evaluación anterior.</p>
+            </div>
+            <span class="anlz-eval-history-count" id="anlz-historial-evaluaciones-count">0 evaluaciones</span>
+          </div>
+          <div id="anlz-historial-evaluaciones" class="anlz-eval-history-list">
+            <div class="anlz-evidencia-empty">Seleccione un equipo para consultar sus evaluaciones guardadas.</div>
+          </div>
+        </section>
+
+        <!-- DICTAMEN PATRIMONIAL POR EQUIPO (TABLA 13 / NUMERAL 3.1.3) -->
+        <section class="anlz-dictamen-section">
+          <div class="anlz-dictamen-head">
+            <div>
+              <span class="anlz-section-mini-head">Dictamen patrimonial del equipo</span>
+              <p>Baja médica (Tabla 13) o alternativa técnica (§3.1.3). Se guarda en el expediente y PAGEM lo agrega como evidencia; no aprueba la baja ni la compra.</p>
+            </div>
+            <span class="anlz-dictamen-estado" id="dict-estado">Sin dictamen registrado</span>
+          </div>
+          <div class="anlz-dictamen-grid">
+            <div class="form-group">
+              <label for="dict-criterio-baja">Criterio de baja médica (Tabla 13)</label>
+              <select id="dict-criterio-baja">
+                <option value="No documentado">No documentado</option>
+                <option value="Obsolescencia tecnológica / falta de repuestos (Tabla 13)">Obsolescencia tecnológica / falta de repuestos</option>
+                <option value="Falla crítica que compromete la seguridad (Tabla 13)">Falla crítica que compromete la seguridad</option>
+                <option value="Costo de reparación ≥ 50% del valor de reposición (Tabla 13)">Costo de reparación ≥ 50% del valor de reposición</option>
+                <option value="Fin de vida útil / desempeño desfavorable (Tabla 13)">Fin de vida útil / desempeño desfavorable</option>
+                <option value="Pérdida, robo o siniestro (Tabla 13)">Pérdida, robo o siniestro</option>
+                <option value="Inadecuación funcional / desuso (Tabla 13)">Inadecuación funcional / desuso</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="dict-alternativa">Alternativa técnica evaluada (§3.1.3)</label>
+              <select id="dict-alternativa">
+                <option value="Sin evaluar">Sin evaluar</option>
+                <option value="Mantener en servicio y reforzar mantenimiento (§3.1.3)">Mantener en servicio y reforzar mantenimiento</option>
+                <option value="Reparación / recalificación técnica (§3.1.3)">Reparación / recalificación técnica</option>
+                <option value="Reasignación a otra unidad (§3.1.3)">Reasignación a otra unidad</option>
+                <option value="Donación o transferencia autorizada (§3.1.3)">Donación o transferencia autorizada</option>
+                <option value="Reposición por equipo nuevo (§3.1.3)">Reposición por equipo nuevo</option>
+                <option value="Baja y disposición final (§3.1.3)">Baja y disposición final</option>
+                <option value="Otra alternativa documentada (§3.1.3)">Otra alternativa documentada</option>
+              </select>
+            </div>
+          </div>
+          <div class="anlz-dictamen-check">
+            <label>
+              <input type="checkbox" id="dict-informe-tecnico">
+              Existe informe técnico UGEM que respalda la decisión (Anexo 10 / informe individual).
+            </label>
+          </div>
+          <div class="form-group anlz-dictamen-justificacion">
+            <label for="dict-justificacion">Justificación técnica y evidencia</label>
+            <textarea id="dict-justificacion" rows="3"
+              placeholder="Describa la evidencia de la baja o de la alternativa: falla crítica, costos, repuestos, carga asistencial, riesgo clínico y número de anexo de soporte."></textarea>
+          </div>
+          <div class="anlz-dictamen-meta" id="dict-meta">Guarde el dictamen para dejar constancia fechada con el evaluador de la sesión.</div>
+          <div class="anlz-dictamen-actions">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-guardar-dictamen" disabled>
+              Guardar dictamen en el expediente
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-dictamen-anexar-informe" disabled>
+              Adjuntar informe técnico (Anexo 10)
+            </button>
+          </div>
+        </section>
+
+        <!-- LAYOUT DE 2 COLUMNAS: PARÁMETROS A LA IZQUIERDA + DIAGNÓSTICO FIJO A LA DERECHA -->
+        <div class="anlz-workspace-grid">
+          <!-- COLUMNA IZQUIERDA: ESTADO DE PROTECCIÓN + 4 RAMAS -->
+          <div class="anlz-params-column">
+            <!-- BANNER DE PROTECCIÓN / BLOQUEO -->
+            <div id="calc-banner-estado" class="calc-state-banner anlz-banner-top">
+              <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                <span id="calc-badge-candado" class="calc-lock-badge">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                  </svg>
+                </span>
+                <div style="min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <strong id="calc-txt-modo-titulo" style="font-size: 13px; color: #111827;">Parámetros oficiales
+                      bloqueados</strong>
+                    <span id="calc-pill-estado-origen" class="badge-status">Cálculo oficial automatizado</span>
+                  </div>
+                  <p id="calc-txt-modo-sub"
+                    style="margin: 2px 0 0 0; font-size: 11.5px; color: #6b7280; line-height: 1.4;">
+                    Valores derivados automáticamente desde los datos y anexos del equipo.
+                  </p>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap; flex-shrink: 0;">
+                <button type="button" class="btn btn-sm" id="btn-desbloquear-calc">
+                  <span id="btn-desbloquear-calc-texto">Desbloquear edición manual</span>
+                </button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-restaurar-calc"
+                  style="display: none; align-items: center; gap: 5px;"
+                  title="Restaura los valores oficiales derivados automáticamente del equipo">
+                  <span>Restaurar oficial</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- JUSTIFICACIÓN TÉCNICA (VISIBLE EN MODO EDICIÓN MANUAL O SI EXISTE NOTA GUARDADA) -->
+            <div class="anlz-justificacion-box" id="calc-justificacion-wrap" style="display: none;">
+              <label for="calc-justificacion-manual">Justificación técnica del ajuste manual (se registra en auditoría y PDF)</label>
+              <input type="text" id="calc-justificacion-manual"
+                placeholder="Ej.: el proveedor confirmó que la tarjeta principal ya no se fabrica; se marca sin repuestos.">
+            </div>
+
+            <!-- 4 RAMAS CUANTITATIVAS DE VARIABLES REB (GRILLA 2x2 COMPACTA) -->
+            <div id="calc-parametros-grid" class="anlz-branches-grid">
+              <!-- RAMA 1: SM (SOPORTE Y MANTENIBILIDAD) -->
+              <div class="anlz-branch-card">
+                <div class="anlz-branch-head">
+                  <div>
+                    <strong class="anlz-branch-title" data-tooltip-badge
+                      data-tooltip-title="Soporte de Mantenimiento (SM)"
+                      data-tooltip="Mide qué tan fácil es mantener el equipo: disponibilidad de repuestos, tiempo de respuesta y tiempo de reparación (índice SM).">Soporte
+                      técnico y repuestos <span class="solo-experto">(SM)</span></strong>
+                    <span class="anlz-branch-formula solo-experto">SM = NDR + (TR × TI)</span>
+                  </div>
+                  <span id="badge-sm" class="calc-sub-badge" data-tooltip-title="Resultado de soporte"
+                    data-tooltip="Cercano a 0 es óptimo; 1.0 o más indica falta crítica de repuestos o respuestas muy lentas.">Soporte:
+                    0.0000</span>
+                </div>
+
+                <div class="anlz-branch-fields">
+                  <div class="form-group">
+                    <label for="in-ndr" data-tooltip-badge
+                      data-tooltip-title="Disponibilidad de repuestos (NDR)"
+                      data-tooltip="Indica si hay repuestos: 0 si están disponibles; 1 si el componente fue descontinuado (causa directa de obsolescencia). Se identifica como NDR.">Disponibilidad
+                      de repuestos <span class="solo-experto">(NDR)</span></label>
+                    <select id="in-ndr" class="input-calc-field">
+                      <option value="0">0 — Repuestos disponibles en plaza</option>
+                      <option value="1">1 — Repuestos no disponibles / Descontinuados</option>
+                    </select>
+                  </div>
+
+                  <div class="anlz-field-row-2">
+                    <div class="form-group">
+                      <label for="in-trh" data-tooltip-badge
+                        data-tooltip-title="Tiempo de respuesta (TRh)"
+                        data-tooltip="Horas promedio por año entre la solicitud de ayuda y la atención del técnico o proveedor. Se identifica como TRh.">Tiempo
+                        de respuesta <span class="solo-experto">(TRh)</span> [h/año]</label>
+                      <input type="number" id="in-trh" class="input-calc-field" value="0" step="0.1" min="0">
+                    </div>
+
+                    <div class="form-group">
+                      <label for="in-fh" data-tooltip-badge
+                        data-tooltip-title="Horas fuera de servicio (Fh)"
+                        data-tooltip="Horas al año en que el equipo estuvo fuera de servicio por averías. Se identifica como Fh; si es 0, el cálculo usa 1.">Horas
+                        fuera de servicio <span class="solo-experto">(Fh)</span> [h/año]</label>
+                      <input type="number" id="in-fh" class="input-calc-field" value="1" step="0.1" min="0.1">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-trh-rep" data-tooltip-badge
+                      data-tooltip-title="Tiempo de reparación (Trh)"
+                      data-tooltip="Horas de trabajo técnico necesarias para devolver el equipo a su funcionamiento normal. Se identifica como Trh.">Tiempo
+                      de reparación <span class="solo-experto">(Trh)</span> [h/año]</label>
+                    <input type="number" id="in-trh-rep" class="input-calc-field" value="1" step="0.1" min="0">
+                  </div>
+                </div>
+              </div>
+
+              <!-- RAMA 2: C (COSTOS OPERATIVOS Y DE MANTENIMIENTO) -->
+              <div class="anlz-branch-card">
+                <div class="anlz-branch-head">
+                  <div>
+                    <strong class="anlz-branch-title" data-tooltip-badge
+                      data-tooltip-title="Costos Operativos (C)"
+                      data-tooltip="Compara el gasto acumulado en reparaciones, repuestos y contratos con el valor de compra del equipo (índice C).">Costos
+                      de mantenimiento <span class="solo-experto">(C)</span></strong>
+                    <span class="anlz-branch-formula solo-experto">C = (CT / CA) × D</span>
+                  </div>
+                  <span id="badge-c" class="calc-sub-badge" data-tooltip-title="Resultado de costos"
+                    data-tooltip="Gasto frente al valor del equipo, ponderado por la inactividad. Un gasto acumulado del 50 % o más respalda la baja económica.">Costos:
+                    0.0000</span>
+                </div>
+
+                <div class="anlz-branch-fields">
+                  <div class="form-group">
+                    <label for="in-ca" data-tooltip-badge
+                      data-tooltip-title="Costo de adquisición (CA)"
+                      data-tooltip="Valor original de compra o valor patrimonial de reposición registrado en el inventario técnico (Anexo 3), en bolivianos. Se identifica como CA.">Costo
+                      de adquisición <span class="solo-experto">(CA)</span> [Bs]</label>
+                    <input type="number" id="in-ca" class="input-calc-field" value="28000" step="100" min="1">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-ct" data-tooltip-badge
+                      data-tooltip-title="Costos de mantenimiento acumulados (CT)"
+                      data-tooltip="Gasto acumulado en mantenimientos, repuestos (Anexo 4) y contratos (Anexo 9). Si supera el 50 % del costo de adquisición, respalda la baja económica. Se identifica como CT.">Costos
+                      de mantenimiento acumulados <span class="solo-experto">(CT)</span> [Bs]</label>
+                    <input type="number" id="in-ct" class="input-calc-field" value="5880" step="50" min="0">
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-d" data-tooltip-badge
+                      data-tooltip-title="Tiempo fuera de servicio (D)"
+                      data-tooltip="Qué tanto tiempo el equipo no estuvo disponible: 0.01–0.05 Alta disponibilidad, 0.12 Regular y 0.35 o más Inactividad prolongada. Se identifica como D.">Tiempo
+                      fuera de servicio <span class="solo-experto">(D)</span> [0 a 1]</label>
+                    <input type="number" id="in-d" class="input-calc-field" value="0.01" step="0.01" min="0" max="1">
+                  </div>
+                </div>
+              </div>
+
+              <!-- RAMA 3: VU (VIDA ÚTIL Y ENVEJECIMIENTO) -->
+              <div class="anlz-branch-card">
+                <div class="anlz-branch-head">
+                  <div>
+                    <strong class="anlz-branch-title" data-tooltip-badge
+                      data-tooltip-title="Vida Útil (VU)"
+                      data-tooltip="Mide cuánta vida útil técnica ya consumió el equipo frente a la esperada por el fabricante y la norma (índice VU).">Vida
+                      útil del equipo <span class="solo-experto">(VU)</span></strong>
+                    <span class="anlz-branch-formula solo-experto">VU = ER / EV</span>
+                  </div>
+                  <span id="badge-vu" class="calc-sub-badge" data-tooltip-title="Resultado de vida útil"
+                    data-tooltip="Vida útil consumida. Un valor de 1.0000 o más significa que el equipo alcanzó o superó su esperanza de vida técnica.">Vida
+                    útil: 0.0000</span>
+                </div>
+
+                <div class="anlz-branch-fields">
+                  <div class="anlz-field-row-2">
+                    <div class="form-group">
+                      <label for="in-er" data-tooltip-badge
+                        data-tooltip-title="Edad del equipo (ER)"
+                        data-tooltip="Años transcurridos desde la fabricación o puesta en marcha hasta hoy. Se identifica como ER.">Edad
+                        del equipo <span class="solo-experto">(ER)</span> [años]</label>
+                      <input type="number" id="in-er" class="input-calc-field" value="14" step="1" min="0" max="70">
+                    </div>
+
+                    <div class="form-group">
+                      <label for="in-ev" data-tooltip-badge
+                        data-tooltip-title="Vida útil esperada (EV)"
+                        data-tooltip="Años de vida estimados por el fabricante o las tablas de referencia de la Unidad de Gestión de Equipamiento Médico, según el tipo de tecnología. Se identifica como EV.">Vida
+                        útil esperada <span class="solo-experto">(EV)</span> [años]</label>
+                      <input type="number" id="in-ev" class="input-calc-field" value="15" step="1" min="1">
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-vu-manual" data-tooltip-badge
+                      data-tooltip-title="Asignación manual de la vida útil"
+                      data-tooltip="Campo opcional que reemplaza el cálculo automático cuando existe un peritaje de obsolescencia anticipada o sobrevida.">Asignación
+                      manual de la vida útil <span class="solo-experto">(VU)</span> (opcional)</label>
+                    <input type="number" id="in-vu-manual" class="input-calc-field"
+                      placeholder="Automático (edad ÷ vida esperada)" step="0.01" min="0">
+                  </div>
+                </div>
+              </div>
+
+              <!-- RAMA 4: R (COMPONENTE DE RIESGOS CLÍNICOS) -->
+              <div class="anlz-branch-card">
+                <div class="anlz-branch-head">
+                  <div>
+                    <strong class="anlz-branch-title" data-tooltip-badge
+                      data-tooltip-title="Componente de Riesgos (R)"
+                      data-tooltip="Combina los eventos adversos registrados con la criticidad del uso clínico según la escala Fennigkoh & Smith (índice R).">Riesgo
+                      clínico <span class="solo-experto">(R)</span></strong>
+                    <span class="anlz-branch-formula solo-experto">R = EA + (Pts / 100)</span>
+                  </div>
+                  <span id="badge-r" class="calc-sub-badge" data-tooltip-title="Resultado de riesgo clínico"
+                    data-tooltip="Los equipos de soporte vital con eventos adversos aumentan este puntaje.">Riesgo:
+                    0.0000</span>
+                </div>
+
+                <div class="anlz-branch-fields">
+                  <div class="form-group">
+                    <label for="in-funcion" data-tooltip-badge
+                      data-tooltip-title="Función del Equipo (Cuadro 4)"
+                      data-tooltip="Escala Fennigkoh & Smith de 1 a 10 según uso clínico: Soporte de vida (10), Cirugía (8–9), Monitoreo/Diagnóstico (6–7), Mobiliario (2).">Función
+                      del equipo (Cuadro 4)</label>
+                    <select id="in-funcion" class="input-calc-field"></select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-riesgo" data-tooltip-badge
+                      data-tooltip-title="Riesgo Clínico (Cuadro 5)"
+                      data-tooltip="Escala de 1 a 5 que estima la consecuencia clínica ante una falla del equipo durante atención al paciente (1 sin riesgo a 5 muerte potencial).">Riesgo
+                      clínico de uso (Cuadro 5)</label>
+                    <select id="in-riesgo" class="input-calc-field"></select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-mantenimiento" data-tooltip-badge
+                      data-tooltip-title="Mantenimiento Requerido (Cuadro 6)"
+                      data-tooltip="Nivel de 1 a 5 según complejidad tecnológica, exigencia de calibración metrológica y frecuencia preventiva requerida.">Mantenimiento
+                      requerido (Cuadro 6)</label>
+                    <select id="in-mantenimiento" class="input-calc-field"></select>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="in-ea" data-tooltip-badge
+                      data-tooltip-title="Eventos adversos clínicos (EA)"
+                      data-tooltip="Incidentes o daños clínicos registrados en tecnovigilancia, la hoja de vida (Anexo 7) y los registros de uso (Anexos 11 y 15). Se identifica como EA.">Eventos
+                      adversos <span class="solo-experto">(EA)</span> [0 a 1]</label>
+                    <input type="number" id="in-ea" class="input-calc-field" value="0" step="0.1" min="0" max="1">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- DETALLE MATEMÁTICO COLAPSABLE -->
+            <details class="anlz-formula-details">
+              <summary class="anlz-formula-summary">
+                <span>Ver desarrollo matemático paso a paso</span>
+                <button type="button" class="anlz-slide18-link" id="btn-cargar-slide18"
+                  onclick="event.preventDefault(); event.stopPropagation(); window.cargarCasoOficialSlide18();"
+                  title="Cargar caso de referencia normativa (Slide 18: REB = 0.9954)">
+                  Cargar caso de referencia (Slide 18)
+                </button>
+              </summary>
+              <div class="math-formula-box" id="txt-formula-desarrollo" style="margin-top: 10px;">Cálculo no iniciado.</div>
+            </details>
+          </div>
+
+          <!-- COLUMNA DERECHA FIJA: DIAGNÓSTICO EN VIVO, ESCALA, CAUSA RAÍZ, ALERTAS Y ACCIONES -->
+          <aside class="anlz-results-sticky" id="calc-resultados-box">
+            <div class="anlz-res-header">
+              <span class="anlz-res-title" data-tooltip-badge data-tooltip-title="Resultado en tiempo real"
+                data-tooltip="Se actualiza al instante al cambiar los datos del equipo.">Resultado en tiempo real</span>
+              <div id="calc-tag-tipo-calculo">
+                <span class="badge-status">Cálculo oficial</span>
+              </div>
+            </div>
+
+            <!-- PUNTAJE PRINCIPAL Y GRUPO -->
+            <div class="anlz-score-block">
+              <div class="anlz-score-main">
+                <span class="anlz-score-lbl">Índice final de prioridad</span>
+                <strong class="anlz-score-value" id="kpi-res-reb">0.0000</strong>
+                <span class="res-kpi-literal literal-warning" id="kpi-literal-reb">—</span>
+              </div>
+              <div class="anlz-score-group">
+                <div id="kpi-res-grupo">
+                  <span class="badge-priority badge-G2">G2</span>
+                </div>
+                <span class="res-kpi-literal literal-warning" id="kpi-literal-grupo">—</span>
+              </div>
+            </div>
+
+            <!-- COMPARATIVO EN VIVO (OFICIAL VS MODIFICADO EN MODO MANUAL) -->
+            <div class="anlz-delta-box" id="anlz-delta-box" style="display: none;">
+              <div class="anlz-delta-head">Comparativo: Oficial vs. Simulado</div>
+              <div class="anlz-delta-values">
+                <span id="anlz-delta-oficial">0.0000 (G4)</span>
+                <span class="anlz-delta-sep">→</span>
+                <strong id="anlz-delta-actual">0.0000 (G4)</strong>
+                <span class="anlz-delta-diff" id="anlz-delta-diff">+0.0000</span>
+              </div>
+            </div>
+
+            <!-- ESCALA VISUAL DE UMBRALES NORMATIVOS (G4 -> G3 -> G2 -> G1) -->
+            <div class="anlz-scale-wrap" data-tooltip-title="Escala de prioridad del equipo"
+              data-tooltip="Posición del equipo frente a los cortes de la Unidad de Gestión de Equipamiento Médico: 0.50 (en 2 años), 0.75 (en 1 año) y 1.00 (reposición inmediata).">
+              <div class="anlz-scale-bar">
+                <div class="anlz-scale-zone zone-g4" style="width: 33.33%;"><span class="solo-basico">En 4 años</span><span class="solo-experto">G4</span></div>
+                <div class="anlz-scale-zone zone-g3" style="width: 16.67%;"><span class="solo-basico">2 años</span><span class="solo-experto">G3</span></div>
+                <div class="anlz-scale-zone zone-g2" style="width: 16.67%;"><span class="solo-basico">1 año</span><span class="solo-experto">G2</span></div>
+                <div class="anlz-scale-zone zone-g1" style="width: 33.33%;"><span class="solo-basico">Inmediato</span><span class="solo-experto">G1</span></div>
+                <div class="anlz-scale-marker" id="anlz-scale-marker" style="left: 0%;"></div>
+              </div>
+              <div class="anlz-scale-ticks">
+                <span>0.00</span>
+                <span>0.50</span>
+                <span>0.75</span>
+                <span>1.00</span>
+                <span>1.50+</span>
+              </div>
+            </div>
+
+            <!-- ACCIÓN RECOMENDADA -->
+            <div class="anlz-action-note">
+              <span class="anlz-action-lbl">Dictamen sugerido</span>
+              <p id="txt-accion-recomendada">—</p>
+            </div>
+
+            <!-- DESGLOSE DE CAUSA RAÍZ (PESO POR RAMA) -->
+            <div class="anlz-contrib-section">
+              <div class="anlz-section-mini-head">
+                <span>Desglose de causa raíz</span>
+                <span class="anlz-mini-sub">Aporte al índice final</span>
+              </div>
+              <div class="anlz-contrib-bar">
+                <div class="anlz-cseg cseg-sm" id="anlz-contrib-sm" style="width: 0%;"></div>
+                <div class="anlz-cseg cseg-c" id="anlz-contrib-c" style="width: 0%;"></div>
+                <div class="anlz-cseg cseg-vu" id="anlz-contrib-vu" style="width: 0%;"></div>
+                <div class="anlz-cseg cseg-r" id="anlz-contrib-r" style="width: 0%;"></div>
+              </div>
+
+              <div class="anlz-branch-breakdown">
+                <div class="anlz-bk-row">
+                  <span class="anlz-bk-dot cseg-sm"></span>
+                  <span class="anlz-bk-name">Soporte (SM)</span>
+                  <span class="anlz-bk-pct" id="anlz-pct-sm">0%</span>
+                  <strong class="anlz-bk-val" id="kpi-res-sm">0.0000</strong>
+                  <span class="res-kpi-literal literal-good" id="kpi-literal-sm">—</span>
+                </div>
+                <div class="anlz-bk-row">
+                  <span class="anlz-bk-dot cseg-c"></span>
+                  <span class="anlz-bk-name">Costos (C)</span>
+                  <span class="anlz-bk-pct" id="anlz-pct-c">0%</span>
+                  <strong class="anlz-bk-val" id="kpi-res-c">0.0000</strong>
+                  <span class="res-kpi-literal literal-good" id="kpi-literal-c">—</span>
+                </div>
+                <div class="anlz-bk-row">
+                  <span class="anlz-bk-dot cseg-vu"></span>
+                  <span class="anlz-bk-name">Vida Útil (VU)</span>
+                  <span class="anlz-bk-pct" id="anlz-pct-vu">0%</span>
+                  <strong class="anlz-bk-val" id="kpi-res-vu">0.0000</strong>
+                  <span class="res-kpi-literal literal-good" id="kpi-literal-vu">—</span>
+                </div>
+                <div class="anlz-bk-row">
+                  <span class="anlz-bk-dot cseg-r"></span>
+                  <span class="anlz-bk-name">Riesgo (R)</span>
+                  <span class="anlz-bk-pct" id="anlz-pct-r">0%</span>
+                  <strong class="anlz-bk-val" id="kpi-res-r">0.0000</strong>
+                  <span class="res-kpi-literal literal-good" id="kpi-literal-r">—</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ALERTAS NORMATIVAS AUTOMÁTICAS (UGEM / NB-SABS) -->
+            <div class="anlz-alerts-section">
+              <div class="anlz-section-mini-head">
+                <span>Criterios normativos UGEM / NB-SABS</span>
+              </div>
+              <div id="anlz-alertas-normativas" class="anlz-alerts-list">
+                <div class="anlz-alert-ok">Sin causales críticas automáticas activas.</div>
+              </div>
+            </div>
+
+            <!-- ACCIONES PRINCIPALES -->
+            <div class="anlz-res-actions">
+              <button class="btn btn-primary anlz-btn-full" id="btn-guardar-evaluacion">
+                Guardar evaluación en inventario
+              </button>
+              <button class="btn anlz-btn-full" id="btn-descargar-pdf-calc">
+                Descargar informe técnico PDF
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: CAPTURA DE ANEXOS Y ACTUALIZACIÓN DE MANTENIMIENTO -->
+    <section id="tab-captura-anexos" class="tab-content">
+      <div class="workspace-page-header" style="margin-bottom: 18px;">
+        <div>
+          <span class="page-eyebrow">Resolución Ministerial N° 0129/2026 • Historial por equipo</span>
+          <h1 class="page-title">Registro de formularios técnicos y actualizaciones</h1>
+          <p class="page-subtitle">
+            Complemente la ficha del equipo con mantenimientos, contratos, repuestos y órdenes de servicio. Cada registro queda guardado con su fecha y se refleja en los formularios oficiales y en Informes.
+          </p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button type="button" class="btn btn-sm" onclick="window.cambiarPestana('tab-inventario')">← Volver al inventario</button>
+          <button type="button" class="btn btn-sm" id="btn-cap-ir-informes">Ver historial del equipo</button>
+        </div>
+      </div>
+
+      <!-- SELECCIÓN DEL EQUIPO -->
+      <div class="card-box cap-selector-card">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">1. Seleccione el equipo</span>
+            <p class="inventario-subtitle">La búsqueda es exacta por código, nombre, marca, modelo o serie</p>
+          </div>
+          <span class="anlz-match-count" id="cap-equipos-count">0 equipos</span>
+        </div>
+        <div class="inf-selector-stack">
+          <div class="form-group">
+            <label for="cap-buscar-equipo">Buscar equipo</label>
+            <input type="text" id="cap-buscar-equipo" placeholder="Filtrar por código, nombre, marca, serie o área...">
+          </div>
+          <div class="form-group">
+            <label for="cap-select-equipo">Equipo seleccionado</label>
+            <select id="cap-select-equipo"></select>
+          </div>
+        </div>
+        <div class="inf-preview-strip" id="cap-equipo-preview" style="margin-top: 12px;">
+          <div class="inf-preview-row">
+            <div><span class="anlz-ctx-lbl">Área hospitalaria</span><strong class="anlz-ctx-val" id="cap-prev-area">—</strong></div>
+            <div><span class="anlz-ctx-lbl">Marca / Modelo</span><strong class="anlz-ctx-val" id="cap-prev-marca">—</strong></div>
+            <div><span class="anlz-ctx-lbl">Serie / Código</span><strong class="anlz-ctx-val" id="cap-prev-codigo">—</strong></div>
+            <div><span class="anlz-ctx-lbl">Versiones registradas</span><strong class="anlz-ctx-val" id="cap-prev-versiones">0</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORMULARIO DEL ANEXO -->
+      <div class="card-box" style="margin-top: 16px;">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">2. Elija un formulario y complete los datos</span>
+            <p class="inventario-subtitle" id="cap-anexo-descripcion">Seleccione un formulario de la lista para empezar.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm" id="btn-cap-ver-planilla">Ver formulario oficial</button>
+            <button type="button" class="btn btn-sm" id="btn-cap-descargar-excel">Descargar Excel</button>
+          </div>
+        </div>
+        <div class="cap-tabs" id="cap-tabs-anexos" role="tablist" aria-label="Formularios técnicos disponibles"></div>
+        <div id="cap-formulario" class="cap-formulario">
+          <div class="cap-empty">Elija un equipo arriba para comenzar a registrar sus formularios.</div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL DEL EQUIPO -->
+      <div class="card-box" style="margin-top: 16px;">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">3. Historial de actualizaciones del equipo</span>
+            <p class="inventario-subtitle">Versiones ordenadas por fecha. “Cargar” reabre una versión para editarla como una nueva actualización.</p>
+          </div>
+          <span class="anlz-match-count" id="cap-historial-count">0 versiones</span>
+        </div>
+        <div id="cap-historial" class="cap-historial"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: HOJAS EXCEL -->
+    <section id="tab-anexos" class="tab-content">
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span data-tooltip-badge data-tooltip-title="Hojas Metodológicas Oficiales (R.M. N° 0129/2026)"
+              data-tooltip="Formularios oficiales prellenados: inventario técnico (Anexo 3), repuestos (Anexo 4), ficha técnica (Anexo 5), orden de servicio (Anexo 6), hoja de vida (Anexo 7) y contratos (Anexo 9).">Formularios
+              oficiales prellenados</span>
+            <p style="font-size: 12px; color: var(--text-muted); font-weight: normal; margin-top: 2px;">
+              Visualizador de planillas y formularios técnicos con formato fiel a las hojas de cálculo oficiales.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm" onclick="window.cambiarPestana('tab-informes')">
+              ← Volver a Informes
+            </button>
+            <input type="file" id="input-cargar-excel-anexos" accept=".xlsx, .xls" style="display: none;">
+            <button class="btn" id="btn-descargar-hoja-activa"
+              style="display: inline-flex; align-items: center; gap: 7px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Descargar Hoja Activa (Excel)</span>
+            </button>
+            <button class="btn btn-primary" id="btn-trigger-cargar-anexos"
+              style="display: inline-flex; align-items: center; gap: 7px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span>Importar Excel Externo</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de pestañas de hojas estilo Excel -->
+        <div class="excel-sheet-tabs-bar" id="contenedor-botones-anexos"></div>
+
+        <!-- Barra de herramientas de hoja activa (Búsqueda + KPIs) -->
+        <div class="excel-toolbar-bar">
+          <div class="excel-active-title-box">
+            <span class="excel-icon-pill" style="display: inline-flex; align-items: center; justify-content: center;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="3" y1="9" x2="21" y2="9"></line>
+                <line x1="9" y1="21" x2="9" y2="9"></line>
+              </svg>
+            </span>
+            <div>
+              <h4 id="titulo-hoja-anexo-activa" style="font-size: 13.5px; font-weight: 700; color: var(--primary);">
+                Cargando anexo...</h4>
+              <p id="desc-hoja-anexo-activa" style="font-size: 11.5px; color: var(--text-muted); margin: 0;"></p>
+            </div>
+          </div>
+          <div class="excel-search-box">
+            <input type="text" id="input-buscar-anexo" placeholder="Filtrar contenido en esta tabla..." />
+            <span id="anexo-stats-badge" class="excel-badge-counter">0 filas</span>
+          </div>
+        </div>
+
+        <!-- Viewport interactivo con soporte de celdas combinadas y scroll dual -->
+        <div class="excel-sheet-viewport" id="excel-viewport">
+          <div style="padding: 30px; text-align: center; color: #94a3b8;">Cargando planilla...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA: INFORMES Y PRESUPUESTO -->
+    <section id="tab-informes" class="tab-content">
+      <!-- ENCABEZADO DEL MÓDULO -->
+      <div class="workspace-page-header" style="margin-bottom: 18px;">
+        <div>
+          <span class="page-eyebrow">Auditoría técnica • Planificación de reposición</span>
+          <h1 class="page-title">Informes, órdenes de trabajo y presupuesto</h1>
+          <p class="page-subtitle">
+            Genere el dictamen de un equipo y su orden de trabajo en PDF, revise los formularios oficiales y proyecte la inversión por plazo y área hospitalaria.
+          </p>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 1: DOCUMENTOS POR EQUIPO VS. REPORTES GLOBALES -->
+      <div class="inf-docs-grid">
+        <!-- BLOQUE IZQUIERDO: DOCUMENTOS POR EQUIPO INDIVIDUAL -->
+        <div class="card-box inf-doc-card">
+          <div class="card-title">
+            <div>
+              <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Documentos de un equipo"
+                data-tooltip="Emita el dictamen de reposición y la orden de trabajo del equipo seleccionado. La orden se guarda en ambos formatos.">Documentos
+                por equipo</span>
+              <p class="inventario-subtitle">Dictamen de reposición y orden de trabajo en PDF</p>
+            </div>
+            <span class="anlz-match-count" id="inf-buscar-count">0 equipos</span>
+          </div>
+
+          <div class="inf-selector-stack">
+            <div class="form-group">
+              <label for="inf-buscar-equipo">Buscar equipo</label>
+              <input type="text" id="inf-buscar-equipo"
+                placeholder="Filtrar por código, nombre, marca, serie o área...">
+            </div>
+            <div class="form-group">
+              <label for="select-equipo-informe">Equipo seleccionado</label>
+              <select id="select-equipo-informe"></select>
+            </div>
+          </div>
+
+          <!-- VISTA PREVIA COMPACTA DEL EQUIPO SELECCIONADO -->
+          <div class="inf-preview-strip" id="inf-equipo-preview">
+            <div class="inf-preview-row">
+              <div>
+                <span class="anlz-ctx-lbl">Área hospitalaria</span>
+                <strong class="anlz-ctx-val" id="inf-prev-area">—</strong>
+              </div>
+              <div>
+                <span class="anlz-ctx-lbl">Marca / Modelo</span>
+                <strong class="anlz-ctx-val" id="inf-prev-marca">—</strong>
+              </div>
+              <div>
+                <span class="anlz-ctx-lbl">Costo CA</span>
+                <strong class="anlz-ctx-val anlz-mono" id="inf-prev-ca">—</strong>
+              </div>
+              <div>
+                <span class="anlz-ctx-lbl">REB / Prioridad</span>
+                <div style="display: flex; align-items: center; gap: 6px; margin-top: 1px;">
+                  <strong class="anlz-ctx-val anlz-mono" id="inf-prev-reb">—</strong>
+                  <span id="inf-prev-grupo" class="badge-priority badge-pend">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inf-doc-actions">
+            <button class="btn btn-primary" id="btn-descargar-pdf-individual" data-tooltip-title="Dictamen Individual PDF"
+              data-tooltip="Descarga el dictamen formal con identificación, fotografía, desarrollo REB y firmas UGEM.">
+              Descargar Dictamen Individual (PDF)
+            </button>
+            <button class="btn" id="btn-descargar-ot-individual" data-tooltip-title="Orden de Trabajo PDF"
+              data-tooltip="Genera el talonario oficial de Orden de Trabajo (Original y Duplicado) para el equipo seleccionado.">
+              Descargar Orden de Trabajo (OT)
+            </button>
+            <button class="btn btn-sm" id="btn-inf-ver-ficha" title="Ver ficha técnica completa del equipo">
+              Ver ficha
+            </button>
+          </div>
+        </div>
+
+        <!-- BLOQUE DERECHO: REPORTES GERENCIALES Y EXPORTACIONES GLOBALES -->
+        <div class="card-box inf-doc-card">
+          <div class="card-title">
+            <div>
+              <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Reportes Globales"
+                data-tooltip="Exportaciones consolidadas para Dirección, Auditoría y gestión de compras hospitalarias.">Reportes
+                Globales y Consolidados</span>
+              <p class="inventario-subtitle">Resúmenes ejecutivos y matrices Excel del parque biomédico</p>
+            </div>
+          </div>
+
+          <div class="inf-global-list">
+            <div class="inf-global-item">
+              <div class="inf-global-info">
+                <strong>Informe Ejecutivo Presupuestario (PDF)</strong>
+                <span>Resumen gerencial con distribución G1–G4, inversión proyectada, desglose por área y equipos críticos prioritarios.</span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-descargar-pdf-ejecutivo">
+                Generar PDF
+              </button>
+            </div>
+
+            <div class="inf-global-item">
+              <div class="inf-global-info">
+                <strong>Matriz Consolidada REB (Excel)</strong>
+                <span>Planilla completa de todos los equipos con puntajes REB, grupo de prioridad y acción recomendada.</span>
+              </div>
+              <button class="btn btn-sm" id="btn-descargar-matriz-excel">
+                Descargar Excel
+              </button>
+            </div>
+
+            <div class="inf-global-item">
+              <div class="inf-global-info">
+                <strong>Listado Prioritario Grupo 1 — Urgentes (Excel)</strong>
+                <span id="inf-desc-excel-g1">Exporta únicamente los equipos G1 que requieren reemplazo inmediato (respeta el filtro de área activo).</span>
+              </div>
+              <button class="btn btn-sm" id="btn-descargar-excel-g1">
+                Exportar G1
+              </button>
+            </div>
+
+            <div class="inf-global-item">
+              <div class="inf-global-info">
+                <strong>Inventario Técnico Oficial — Anexo 3 (Excel)</strong>
+                <span>Catálogo base actualizado con formato oficial conforme a norma R.M. N° 0129/2026.</span>
+              </div>
+              <button class="btn btn-sm" id="btn-descargar-anexo3">
+                Descargar Anexo 3
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 2: DOCUMENTACIÓN NORMATIVA — ANEXOS OFICIALES (R.M. N° 0129/2026 / UGEM) -->
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Formularios oficiales (Resolución Ministerial N° 0129/2026)"
+              data-tooltip="Formularios exigidos por la Unidad de Gestión de Equipamiento Médico (UGEM). Los del equipo se completan automáticamente con el equipo seleccionado arriba.">
+              Formularios oficiales por equipo y por hospital</span>
+            <p class="inventario-subtitle" id="inf-anexos-subtitulo">Diez formularios oficiales prellenados con los datos del inventario. Use «Ver formulario» para revisarlos antes de descargar.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn btn-sm" id="btn-abrir-visor-anexos"
+              onclick="window.cambiarPestana('tab-anexos')">
+              Ver formularios
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-abrir-captura-anexos"
+              onclick="window.cambiarPestana('tab-captura-anexos')">
+              Completar formularios del equipo
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-descargar-libro-anexos"
+              data-tooltip-title="Todos los formularios en un solo archivo"
+              data-tooltip="Descarga un Excel con las diez planillas oficiales juntas: inventario en vivo, indicadores y formularios por equipo.">
+              Descargar todos los formularios (Excel)
+            </button>
+          </div>
+        </div>
+
+        <div class="inf-anexos-filter-bar" role="tablist" aria-label="Filtrar anexos por alcance">
+          <button type="button" class="inf-filter-tab active" data-anexo-scope="todos"
+            onclick="window.filtrarAnexosNormativos('todos', this)">
+            Todos los formularios (10)
+          </button>
+          <button type="button" class="inf-filter-tab" data-anexo-scope="hospital"
+            onclick="window.filtrarAnexosNormativos('hospital', this)">
+            Para el hospital (4)
+          </button>
+          <button type="button" class="inf-filter-tab" data-anexo-scope="equipo"
+            onclick="window.filtrarAnexosNormativos('equipo', this)">
+            Por equipo (6)
+          </button>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 220px;">Formulario</th>
+                <th>Para qué sirve</th>
+                <th style="width: 120px;">Alcance</th>
+                <th style="width: 150px;">Estado actual</th>
+                <th style="width: 235px; text-align: right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-anexos-normativos">
+              <tr>
+                <td colspan="5" style="text-align: center; padding: 18px; color: #6b7280;">Preparando los formularios oficiales…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 2.5: HISTORIAL DE ANEXOS POR EQUIPO (FECHAS Y ACTUALIZACIONES) -->
+      <div class="card-box" id="inf-historial-card" style="margin-top: 16px;">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Historial de actualizaciones del equipo"
+              data-tooltip="Versiones fechadas de cada formulario. Al guardar una orden de servicio (Anexo 6) se actualiza sola la hoja de vida (Anexo 7).">Historial
+              de actualizaciones del equipo</span>
+            <p class="inventario-subtitle" id="inf-historial-subtitulo">Seleccione un equipo para ver todos sus formularios organizados por fecha</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <button type="button" class="btn btn-sm" id="btn-inf-capturar-anexos">Registrar o actualizar formularios</button>
+            <span class="anlz-match-count" id="inf-historial-count">0 versiones</span>
+          </div>
+        </div>
+        <div class="inf-historial-filtros" id="inf-historial-filtros"></div>
+        <div id="inf-historial-anexos" class="cap-historial">
+          <div class="cap-empty">Elija un equipo en «Documentos por equipo» para ver aquí todos sus formularios por fecha.</div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 3: ESCENARIOS DEL PAGEM PARA AUDITORÍA -->
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Escenarios del PAGEM"
+              data-tooltip="Borrador de planificación con base documental, evidencia normativa y huella de datos. No constituye aprobación presupuestaria.">Escenarios
+              del PAGEM para auditoría</span>
+            <p class="inventario-subtitle">Proyección por plazos REB, mantenimiento anual normativo y compuerta de evidencia antes de aprobar reposición</p>
+          </div>
+          <span class="card-title-meta" id="pres-alcance-meta">Alcance: Hospital completo</span>
+        </div>
+
+        <div class="pagem-dictamen" id="pres-dictamen" role="status">
+          Evaluando evidencia normativa del inventario...
+        </div>
+
+        <!-- CONTROLES DEL SIMULADOR -->
+        <div class="inf-sim-controls">
+          <div class="form-group">
+            <label for="in-presupuesto-area">Área hospitalaria</label>
+            <select id="in-presupuesto-area">
+              <option value="">Todas las áreas (Hospital completo)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="in-factor-reemplazo" data-tooltip-badge data-tooltip-title="Factor de reemplazo (supuesto)"
+              data-tooltip="Supuesto del escenario; debe sustituirse por cotización vigente. No es un valor normativo de la R.M. N° 0129/2026.">Factor
+              de reemplazo</label>
+            <input type="number" id="in-factor-reemplazo" value="1.15" step="0.01" min="0.01" max="10">
+          </div>
+          <div class="form-group">
+            <label for="in-factor-inflacion" data-tooltip-badge data-tooltip-title="Inflación anual (supuesto)"
+              data-tooltip="Supuesto para compras diferidas. Requiere año base y fuente documentada en el campo de origen de parámetros.">Inflación
+              anual</label>
+            <input type="number" id="in-factor-inflacion" value="1.05" step="0.01" min="1" max="3">
+          </div>
+          <div class="form-group">
+            <label for="in-tipo-cambio-usd" data-tooltip-badge data-tooltip-title="Tipo de cambio referencial USD"
+              data-tooltip="Referencia informativa; debe registrar la fecha de referencia. Dejar en 0 para no convertir.">T.C.
+              referencial (Bs / USD)</label>
+            <input type="number" id="in-tipo-cambio-usd" value="6.96" step="0.01" min="0" max="100">
+          </div>
+        </div>
+
+        <div class="inf-sim-controls pagem-evidence-controls">
+          <div class="form-group">
+            <label for="pagem-fuente-parametros">Origen documentado de factores y cotizaciones</label>
+            <input type="text" id="pagem-fuente-parametros" placeholder="Ej. Cotización UGEM 2026-11-25 / Acta Comité GEM">
+          </div>
+          <div class="form-group">
+            <label for="pagem-fecha-tipo-cambio">Fecha del tipo de cambio</label>
+            <input type="date" id="pagem-fecha-tipo-cambio">
+          </div>
+          <div class="form-group">
+            <label for="pagem-fuente-financiamiento">Fuente de financiamiento (R.M. N° 0129/2026 §2.3.5)</label>
+            <select id="pagem-fuente-financiamiento">
+              <option value="Sin definir">Sin definir</option>
+              <option value="TGN">TGN</option>
+              <option value="Coparticipación">Coparticipación</option>
+              <option value="IDH">IDH</option>
+              <option value="Recursos propios">Recursos propios</option>
+              <option value="Cooperación">Cooperación</option>
+              <option value="SUS">SUS</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pagem-partida-presupuestaria">Partida presupuestaria (POA/PAC)</label>
+            <input type="text" id="pagem-partida-presupuestaria" placeholder="Ej. 24120, 39400, 39800">
+          </div>
+          <div class="form-group">
+            <label for="pagem-justificacion">Justificación técnica, riesgo y carga asistencial</label>
+            <textarea id="pagem-justificacion" rows="2" placeholder="Motivo clínico/técnico, riesgo de no reponer, demanda y cobertura poblacional"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="pagem-alternativa">Alternativa analizada antes de comprar (§3.1.3)</label>
+            <select id="pagem-alternativa">
+              <option value="Sin evaluar">Sin evaluar</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Redistribución">Redistribución</option>
+              <option value="Mejora o actualización">Mejora o actualización</option>
+              <option value="Adecuación">Adecuación</option>
+              <option value="Equipo nuevo">Equipo nuevo (reposición)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="pagem-criterio-baja">Criterio de baja (Tabla 13)</label>
+            <select id="pagem-criterio-baja">
+              <option value="No documentado">No documentado</option>
+              <option value="Obsolescencia tecnológica">Obsolescencia tecnológica</option>
+              <option value="Falla crítica">Falla crítica</option>
+              <option value="Costo de reparación ≥ 50% de reposición">Costo de reparación ≥ 50% de reposición</option>
+              <option value="Fin de vida útil">Fin de vida útil</option>
+              <option value="Siniestro">Siniestro</option>
+              <option value="Inadecuación funcional">Inadecuación funcional</option>
+            </select>
+          </div>
+          <label class="pagem-check" for="pagem-informe-baja">
+            <input type="checkbox" id="pagem-informe-baja">
+            <span>Cuento con informe técnico de baja aprobado</span>
+          </label>
+        </div>
+
+        <div class="pagem-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-pagem-congelar">
+            Congelar escenario para auditoría
+          </button>
+          <span class="pagem-actions-hint">El registro queda con ID, fecha, responsable y huella de datos. No equivale a aprobación.</span>
+        </div>
+        <div class="pagem-advertencias" id="pres-advertencias"></div>
+
+        <!-- BARRA PROPORCIONAL DE INVERSIÓN -->
+        <div class="priority-dist-bar" style="margin-bottom: 14px;" aria-label="Distribución presupuestaria G1, G2 y G3">
+          <div class="priority-dist-seg seg-g1" id="pres-bar-g1" style="width: 0%;"></div>
+          <div class="priority-dist-seg seg-g2" id="pres-bar-g2" style="width: 0%;"></div>
+          <div class="priority-dist-seg seg-g3" id="pres-bar-g3" style="width: 0%;"></div>
+        </div>
+
+        <!-- MATRIZ FINANCIERA LIMPIA (SIN TARJETAS CON BORDE DE COLOR) -->
+        <div class="table-responsive">
+          <table class="inf-budget-table">
+            <thead>
+              <tr>
+                <th>Grupo y horizonte de ejecución</th>
+                <th style="text-align: right;">Equipos</th>
+                <th style="text-align: right;">Inversión proyectada (Bs.)</th>
+                <th style="text-align: right;">Equivalente USD</th>
+                <th style="text-align: right;">% del alcance</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <div class="inf-grp-cell">
+                    <span class="pl-swatch swatch-g1"></span>
+                    <div>
+                      <strong>Grupo 1 (G1) — Reemplazo inmediato</strong>
+                      <span>Gestión actual (CA × Factor reemplazo)</span>
+                    </div>
+                  </div>
+                </td>
+                <td style="text-align: right;" id="pres-cnt-g1">0</td>
+                <td style="text-align: right;"><strong id="pres-val-g1">Bs. 0</strong></td>
+                <td style="text-align: right; color: var(--text-muted);" id="pres-usd-g1">$us 0</td>
+                <td style="text-align: right;" id="pres-pct-g1">0.0%</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="inf-grp-cell">
+                    <span class="pl-swatch swatch-g2"></span>
+                    <div>
+                      <strong>Grupo 2 (G2) — Reemplazo Año 1</strong>
+                      <span>Próxima gestión (ajustado por 1 periodo de inflación)</span>
+                    </div>
+                  </div>
+                </td>
+                <td style="text-align: right;" id="pres-cnt-g2">0</td>
+                <td style="text-align: right;"><strong id="pres-val-g2">Bs. 0</strong></td>
+                <td style="text-align: right; color: var(--text-muted);" id="pres-usd-g2">$us 0</td>
+                <td style="text-align: right;" id="pres-pct-g2">0.0%</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="inf-grp-cell">
+                    <span class="pl-swatch swatch-g3"></span>
+                    <div>
+                      <strong>Grupo 3 (G3) — Reserva Año 2</strong>
+                      <span>Mediano plazo (inflación compuesta a 2 periodos)</span>
+                    </div>
+                  </div>
+                </td>
+                <td style="text-align: right;" id="pres-cnt-g3">0</td>
+                <td style="text-align: right;"><strong id="pres-val-g3">Bs. 0</strong></td>
+                <td style="text-align: right; color: var(--text-muted);" id="pres-usd-g3">$us 0</td>
+                <td style="text-align: right;" id="pres-pct-g3">0.0%</td>
+              </tr>
+              <tr>
+                <td>
+                  <div class="inf-grp-cell">
+                    <span class="pl-swatch swatch-g4"></span>
+                    <div>
+                      <strong>Mantenimiento anual PAGEM (5% del valor de compra)</strong>
+                      <span>Componente normativo separado de la reposición; evita doble conteo</span>
+                    </div>
+                  </div>
+                </td>
+                <td style="text-align: right;" id="pres-cnt-mantenimiento">0</td>
+                <td style="text-align: right;"><strong id="pres-val-mantenimiento">Bs. 0</strong></td>
+                <td style="text-align: right; color: var(--text-muted);" id="pres-usd-mantenimiento">—</td>
+                <td style="text-align: right;" id="pres-pct-mantenimiento">—</td>
+              </tr>
+              <tr class="inf-budget-total-row">
+                <td>
+                  <strong>Total reposición multianual (G1 + G2 + G3)</strong>
+                </td>
+                <td style="text-align: right;"><strong id="pres-cnt-total">0</strong></td>
+                <td style="text-align: right;"><strong class="text-brand" id="pres-val-total">Bs. 0</strong></td>
+                <td style="text-align: right;"><strong id="pres-usd-total">—</strong></td>
+                <td style="text-align: right;"><strong id="pres-pct-total">0.0%</strong></td>
+              </tr>
+              <tr class="inf-budget-total-row">
+                <td>
+                  <strong>Total programación PAGEM (reposición + mantenimiento)</strong>
+                </td>
+                <td style="text-align: right;"><strong id="pres-cnt-pagem">0</strong></td>
+                <td style="text-align: right;"><strong class="text-brand" id="pres-val-pagem">Bs. 0</strong></td>
+                <td style="text-align: right;"><strong id="pres-usd-pagem">—</strong></td>
+                <td style="text-align: right;"><strong>—</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 4: DESGLOSE DEL PAGEM POR ÁREA HOSPITALARIA -->
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Desglose por Área Hospitalaria"
+              data-tooltip="Muestra qué servicios concentran inversión y qué áreas requieren confirmación de uso clínico o evidencia normativa.">Desglose
+              del PAGEM por Área Hospitalaria</span>
+            <p class="inventario-subtitle">El porcentaje es siempre del hospital completo. Al filtrar, el alcance del escenario cambia, no el denominador de esta tabla.</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="btn-pres-reset-area" style="display: none;">
+            Ver todas las áreas
+          </button>
+        </div>
+
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Área / Servicio Clínico</th>
+                <th style="text-align: right;">Equipos (G1–G3)</th>
+                <th style="text-align: right;">G1 Inmediato (Bs.)</th>
+                <th style="text-align: right;">G2 Año 1 (Bs.)</th>
+                <th style="text-align: right;">G3 Año 2 (Bs.)</th>
+                <th style="text-align: right;">Total PAGEM (Bs.)</th>
+                <th style="text-align: right;">% del hospital</th>
+                <th>Evidencia</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-presupuesto-areas">
+              <tr>
+                <td colspan="8" style="text-align: center; padding: 20px; color: #6b7280;">Calculando desglose por áreas...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">Escenarios congelados para auditoría</span>
+            <p class="inventario-subtitle">Evidencia de la planificación evaluada. Consultable sin alterar el inventario ni el dictamen.</p>
+          </div>
+        </div>
+        <div id="pagem-escenarios-guardados" class="pagem-escenarios">
+          <div class="pagem-empty">Todavía no hay escenarios congelados. Genere un borrador y congélelo para dejar trazabilidad.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: CENTRO DE IMPORTACIÓN Y VINCULACIÓN DE DOCUMENTOS TÉCNICOS Y ANEXOS -->
+  <div class="modal-backdrop" id="modal-importar-vinculador" style="display: none; z-index: 1050;">
+    <div class="modal-dialog modal-dialog-vinculador">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="icon-brand-circle">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a;">Centro de Importación y Vinculación de Documentos
+              Técnicos</h3>
+            <p style="margin: 0; font-size: 11.5px; color: var(--text-muted);">
+              Gestión UGEM: Importe el inventario base y vincule hojas de vida, contratos y repuestos
+            </p>
+          </div>
+        </div>
+        <button class="btn btn-sm" id="btn-cerrar-modal-vinculador" title="Cerrar">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 20px;">
+        <!-- STEPPER DE NAVEGACIÓN EN 2 PASOS -->
+        <div class="vinculador-stepper">
+          <div class="vinculador-step active" id="step-nav-1">
+            <div class="step-circle">1</div>
+            <div class="step-info">
+              <strong>Paso 1: Importar Inventario Técnico</strong>
+              <span>Equipos base biomédicos (Anexo 3)</span>
+            </div>
+          </div>
+          <div class="step-connector"></div>
+          <div class="vinculador-step" id="step-nav-2">
+            <div class="step-circle">2</div>
+            <div class="step-info">
+              <strong>Paso 2: Cargar y Vincular Demás Archivos</strong>
+              <span>Hojas de vida, contratos y repuestos</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================================
+             PASO 1: IMPORTAR INVENTARIO TÉCNICO BASE (ANEXO 3)
+             ======================================================== -->
+        <div id="vinculador-paso-1">
+          <div class="vinculador-step-banner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div>
+              <strong>Paso 1: Seleccione el archivo del Inventario Técnico</strong>
+              <p style="margin: 0; font-size: 11.5px; color: #475569;">
+                Suba el archivo Excel de Inventario Técnico (Anexo 3 o planilla institucional de Activos Fijos). Una vez
+                cargados los equipos, presione
+                <strong>"Siguiente"</strong> para subir y vincular los demás documentos.
+              </p>
+            </div>
+          </div>
+
+          <div class="vinculador-upload-box">
+            <input type="file" id="input-archivo-inventario-base" accept=".xlsx, .xls" style="display: none;">
+
+            <div
+              style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <span class="vinculador-icon-drop">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="12" y1="18" x2="12" y2="12"></line>
+                    <polyline points="9 15 12 12 15 15"></polyline>
+                  </svg>
+                </span>
+                <div>
+                  <strong id="vinc-paso1-file-name" style="font-size: 13.5px; color: #0f172a; display: block;">Ningún
+                    archivo de inventario seleccionado</strong>
+                  <span id="vinc-paso1-file-meta" style="font-size: 11.5px; color: var(--text-muted);">Formatos
+                    admitidos: .xlsx, .xls (ej: ANEXO_3_4_5_6_7_8_9_10_11_15.xlsx o inventario propio)</span>
+                </div>
+              </div>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary" id="btn-subir-inventario-base"
+                  style="background: #980433; border-color: #7b0228; display: inline-flex; align-items: center; gap: 6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                  </svg>
+                  <span>Subir Inventario Técnico</span>
+                </button>
+                <button type="button" class="btn" id="btn-usar-inventario-existente"
+                  style="display: none; align-items: center; gap: 6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+                  </svg>
+                  <span>Usar Inventario Actual</span>
+                </button>
+                <button type="button" class="btn" id="btn-cargar-demo-paso1"
+                  style="display: inline-flex; align-items: center; gap: 6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  </svg>
+                  <span>Cargar Anexo 3 Demo</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TABLA PREVIEW DE EQUIPOS CARGADOS EN PASO 1 -->
+          <div class="inventario-preview-box">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <strong style="font-size: 13px; color: #0f172a;" id="vinc-paso1-subtitulo">Nuevos equipos identificados
+                para el inventario</strong>
+              <span class="excel-badge-counter" id="vinc-paso1-badge-count">0 equipos</span>
+            </div>
+            <div style="max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
+              <table class="doc-events-table" id="vinc-paso1-tabla">
+                <thead>
+                  <tr>
+                    <th style="width: 38px;" data-tooltip-title="N° de Fila"
+                      data-tooltip="Número de ítem del nuevo equipo identificado en el archivo Excel.">No.</th>
+                    <th data-tooltip-title="Código Institucional"
+                      data-tooltip="Código único patrimonial o de inventario asignado en el Anexo 3; usado para detectar si el equipo ya existe.">
+                      Cód. Institucional</th>
+                    <th data-tooltip-title="Nombre de Equipo"
+                      data-tooltip="Denominación técnica del nuevo equipo biomédico a importar.">Nombre de Equipo</th>
+                    <th data-tooltip-title="Marca / Fabricante"
+                      data-tooltip="Empresa fabricante del equipo médico registrada en el Excel.">Marca</th>
+                    <th data-tooltip-title="Modelo Técnico"
+                      data-tooltip="Referencia o modelo comercial del equipo utilizado para trazabilidad.">Modelo</th>
+                    <th data-tooltip-title="Número de Serie"
+                      data-tooltip="Serie de fábrica verificada para evitar importaciones duplicadas.">N° Serie</th>
+                    <th data-tooltip-title="Servicio / Ubicación"
+                      data-tooltip="Área clínica o sala hospitalaria donde opera el equipo.">Ubicación</th>
+                    <th style="text-align: right;" data-tooltip-title="Costo de Adquisición (CA)"
+                      data-tooltip="Valor de compra original en Bolivianos [Bs] necesario para el cálculo de costos (C) y presupuestos.">
+                      Costo [Bs]</th>
+                    <th data-tooltip-title="Vida Útil Estimada (EV)"
+                      data-tooltip="Esperanza de vida técnica en años asignada según la norma oficial para calcular el componente de vida útil.">
+                      Vida Útil</th>
+                  </tr>
+                </thead>
+                <tbody id="vinc-paso1-tabla-body">
+                  <tr>
+                    <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 18px;">
+                      No hay equipos pendientes de importación. Suba un archivo Excel (.xlsx, .xls) con los nuevos
+                      equipos a registrar.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- ========================================================
+             PASO 2: CARGAR Y VINCULAR DEMÁS ARCHIVOS Y ANEXOS (SEGMENTADO)
+             ======================================================== -->
+        <div id="vinculador-paso-2" style="display: none;">
+          <!-- BANNER INFORMATIVO -->
+          <div class="vinculador-step-banner" style="background: #f0fdf4; border-color: #bbf7d0; margin-bottom: 12px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <div>
+              <strong style="color: #14532d;">Paso 2: Suba o vincule cada Anexo documental a los equipos de su
+                inventario</strong>
+              <p style="margin: 0; font-size: 11.5px; color: #166534;">
+                Cada anexo cuenta con su propio segmento independiente con botón "Subir archivo". También puede subir un
+                libro Excel completo con todas las hojas o cargar la muestra de prueba.
+              </p>
+            </div>
+          </div>
+
+          <!-- BARRA GLOBAL DE ACCIÓN RÁPIDA (SUBIR LIBRO MAESTRO O CARGAR MUESTRA) -->
+          <div class="vinculador-global-toolbar">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+              </svg>
+              <span style="font-size: 12px; font-weight: 600; color: #334155;">Carga masiva multi-hoja
+                (opcional):</span>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <input type="file" id="input-archivo-adicional" accept=".xlsx, .xls" style="display: none;">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-subir-archivo-adicional"
+                style="display: inline-flex; align-items: center; gap: 5px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Subir Libro Completo Multi-Anexo</span>
+              </button>
+              <button type="button" class="btn btn-sm" id="btn-cargar-demo-vinculador"
+                style="display: inline-flex; align-items: center; gap: 5px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Cargar Muestra de Anexos</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- RESUMEN / KPIS DE VINCULACIÓN -->
+          <div class="vinculador-kpi-bar" id="vinculador-kpi-bar">
+            <div class="vinculador-kpi-box" data-tooltip-title="Equipos Base (Paso 1)"
+              data-tooltip="Cantidad de nuevos equipos biomédicos cargados desde el Anexo 3 listos para recibir anexos complementarios.">
+              <span class="vinculador-kpi-title" data-tooltip-badge data-tooltip-title="Equipos Base"
+                data-tooltip="Equipos identificados en el Paso 1.">Equipos Base</span>
+              <strong class="vinculador-kpi-num" id="vinc-count-equipos">0</strong>
+              <span class="vinculador-kpi-sub" id="vinc-sub-equipos">Del Paso 1</span>
+            </div>
+            <div class="vinculador-kpi-box" data-tooltip-title="Documentos Específicos"
+              data-tooltip="Anexos individuales asignados por equipo: Fichas Técnicas (Anexo 5), Hojas de Vida (Anexo 7) y Órdenes de Servicio (Anexo 6).">
+              <span class="vinculador-kpi-title" data-tooltip-badge data-tooltip-title="Docs. Específicos"
+                data-tooltip="Anexos individuales vinculados por equipo.">Docs. Específicos</span>
+              <strong class="vinculador-kpi-num" id="vinc-count-individuales">0</strong>
+              <span class="vinculador-kpi-sub" id="vinc-sub-individuales">Fichas, Hojas, Órdenes</span>
+            </div>
+            <div class="vinculador-kpi-box" data-tooltip-title="Documentos Multi-Equipo"
+              data-tooltip="Planillas que agrupan múltiples equipos como Contratos de Mantenimiento (Anexo 9) e Inventario de Repuestos (Anexo 4).">
+              <span class="vinculador-kpi-title" data-tooltip-badge data-tooltip-title="Docs. Multi-Equipo"
+                data-tooltip="Registros distribuidos de contratos y repuestos.">Docs. Multi-Equipo</span>
+              <strong class="vinculador-kpi-num" id="vinc-count-multi">0</strong>
+              <span class="vinculador-kpi-sub" id="vinc-sub-multi">Contratos y Repuestos</span>
+            </div>
+            <div class="vinculador-kpi-box" data-tooltip-title="Variables del cálculo"
+              data-tooltip="Costo acumulado, disponibilidad de repuestos, tiempo de respuesta y tiempo fuera de servicio, calculados automáticamente para el índice de reposición.">
+              <span class="vinculador-kpi-title" data-tooltip-badge data-tooltip-title="Variables del cálculo"
+                data-tooltip="Costo acumulado, disponibilidad de repuestos, tiempo de respuesta y tiempo fuera de servicio.">Variables del cálculo</span>
+              <strong class="vinculador-kpi-num" style="color: #10b981;">Costo · Repuestos · Respuesta · Inactividad
+                <span class="solo-experto" style="display: block; font-size: 11px; font-weight: 500;">CT, NDR, TRh, D</span>
+              </strong>
+              <span class="vinculador-kpi-sub">Cálculo auto en vivo</span>
+            </div>
+          </div>
+
+          <!-- BADGES DE HOJAS / FUENTES DETECTADAS -->
+          <div id="vinculador-contenedor-badges-hojas"
+            style="display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px 0;"></div>
+
+          <!-- ========================================================
+               SEGMENTOS INDEPENDIENTES POR CADA ANEXO
+               ======================================================== -->
+
+          <!-- SEGMENTO 1: FICHAS TÉCNICAS BIOMÉDICAS (ANEXO 5) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-5">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo5">Anexo 5</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Fichas Técnicas Biomédicas</h4>
+                  <p class="anexo-segmento-desc">Datos de fabricante, modelo, número de serie, especificaciones
+                    eléctricas, fotografía y condiciones. Puede subir múltiples fichas técnicas a la vez.</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo5">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo5">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo5" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo5">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Ficha Técnica subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar uno o más archivos de Anexo 5.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 2: HOJAS DE VIDA DEL EQUIPO (ANEXO 7) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-7">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo7">Anexo 7</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Hojas de Vida del Equipo Biomédico</h4>
+                  <p class="anexo-segmento-desc">Historial cronológico de intervenciones, mantenimientos
+                    preventivos/correctivos, calibraciones e incidentes.</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo7">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo7">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo7" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo7">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo7">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de hoja de vida (Anexo 7) subido aún en este segmento.</p>
+                <small>Pulse «Subir archivo(s)» para cargar uno o más archivos.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 3: ÓRDENES DE SERVICIO TÉCNICO (ANEXO 6) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-6">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo6">Anexo 6</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Órdenes de Trabajo y Servicio Técnico</h4>
+                  <p class="anexo-segmento-desc">Solicitudes e informes de servicio técnico, tiempos de inoperatividad y
+                    costos directos de mano de obra y terceros. Acepta Excel oficial y PDF del Hospital del Niño o del
+                    Anexo 6.</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo6">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo6">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo6" accept=".xlsx, .xls, .pdf" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo6">
+                  <svg width="13" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo6">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Órdenes de Servicio subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar el Anexo 6 en Excel o el PDF del Hospital del Niño / Anexo 6.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 4: CONTROL DE CONTRATOS DE MANTENIMIENTO (ANEXO 9) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-9">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo9">Anexo 9</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Control de Contratos de Mantenimiento</h4>
+                  <p class="anexo-segmento-desc">Contratos de cobertura preventiva/correctiva externa con proveedores
+                    autorizados y montos anuales pactados (Bs).</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo9">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo9">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo9" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo9">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo9">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Contratos subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar uno o más archivos de Anexo 9.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 5: INVENTARIO DE REPUESTOS Y ACCESORIOS (ANEXO 4) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-4">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo4">Anexo 4</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Inventario de Repuestos y Accesorios</h4>
+                  <p class="anexo-segmento-desc">Consumos de partes de repuesto, accesorios sustituidos, número de parte
+                    y costos directos de piezas por equipo (Bs).</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo4">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo4">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo4" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo4">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo4">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Repuestos subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar uno o más archivos de Anexo 4.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 6: REGISTRO DE USO DE EQUIPOS (ANEXO 15) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-15">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo15">Anexo 15</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Registro Diario de Uso y Frecuencia</h4>
+                  <p class="anexo-segmento-desc">Horas promedio de trabajo clínico por día, frecuencias de utilización y
+                    rotación de pacientes.</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo15">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo15">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo15" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo15">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo15">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Registro de Uso subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar uno o más archivos de Anexo 15.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SEGMENTO 7: PROTOCOLOS E INDICADORES (ANEXOS 8, 10, 11) -->
+          <div class="anexo-segmento-card" id="segmento-anexo-otros">
+            <div class="anexo-segmento-header">
+              <div class="anexo-segmento-title-wrap">
+                <span class="anexo-pill pill-anexo10">Anexos 8, 10, 11</span>
+                <div>
+                  <h4 class="anexo-segmento-title">Protocolos, Cronogramas e Indicadores de Gestión</h4>
+                  <p class="anexo-segmento-desc">Protocolos de inspección preventiva, cronogramas de calibración
+                    periódica e indicadores de mantenimiento hospitalario.</p>
+                </div>
+              </div>
+              <div class="anexo-segmento-actions">
+                <span class="anexo-status-badge status-pending" id="vinc-status-anexo-otros">
+                  <span class="anexo-status-dot"></span>
+                  <span id="vinc-status-text-anexo-otros">Pendiente de subir</span>
+                </span>
+                <input type="file" id="input-archivo-anexo-otros" accept=".xlsx, .xls" multiple style="display: none;">
+                <button type="button" class="btn btn-sm btn-subir-anexo" id="btn-subir-anexo-otros">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>Subir archivo(s)</span>
+                </button>
+              </div>
+            </div>
+            <div class="anexo-segmento-body" id="vinc-contenedor-anexo-otros">
+              <div class="anexo-empty-placeholder">
+                <p>Ningún archivo de Protocolos subido aún para este segmento.</p>
+                <small>Pulse "Subir archivo(s)" para cargar los Anexos 8, 10 u 11.</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECCIÓN: PREVIA EN VIVO DE PARÁMETROS REB CUANTITATIVOS CALCULADOS -->
+          <div class="vinculador-section-wrap" style="margin-top: 14px;">
+            <div class="vinculador-section-header">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="vinculador-badge-type" style="background: #fef3c7; color: #92400e;">Variables Cuantitativas
+                  REB</span>
+                <h4 style="margin: 0; font-size: 13.5px; color: #0f172a;">Previsualización de Parámetros Derivados para
+                  el Analizador de Equipos</h4>
+              </div>
+              <span style="font-size: 11.5px; color: var(--text-muted);">Valores calculados automáticamente desde los
+                anexos vinculados</span>
+            </div>
+            <div id="vinculador-contenedor-reb-preview"
+              style="padding: 12px 14px; background: #fafafa; border-radius: 8px; border: 1px solid #e5e7eb;">
+              <p style="margin: 0; font-size: 12px; color: var(--text-muted);">El costo, la disponibilidad de
+                repuestos, el tiempo de respuesta y la inactividad se calcularán al vincular documentos a los equipos.
+                <span class="solo-experto">(CT, NDR, TRh, D)</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- FOOTER DINÁMICO DE 2 PASOS -->
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <span id="vinculador-footer-summary" style="font-size: 12px; font-weight: 600; color: #475569;">Paso 1 de 2:
+          Importe el inventario técnico</span>
+        <div style="display: flex; gap: 8px;">
+          <!-- Botones de Paso 1 -->
+          <button type="button" class="btn" id="btn-cancelar-modal-vinculador">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btn-paso-siguiente"
+            style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700;">
+            <span>Siguiente: Subir Demás Archivos</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+
+          <!-- Botones de Paso 2 -->
+          <button type="button" class="btn" id="btn-paso-atras" style="display: none; align-items: center; gap: 6px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            <span>Atrás: Inventario</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-guardar-vinculacion"
+            style="display: none; background: #980433; border-color: #7b0228; font-weight: 700; align-items: center; gap: 6px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Finalizar e Importar al Inventario</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETALLE / FICHA COMPLETA DEL EQUIPO BIOMÉDICO -->
+  <div class="modal-backdrop" id="modal-detalle-equipo">
+    <div class="modal-dialog modal-dialog-detail">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <h3 id="modal-detalle-nombre" style="margin: 0; font-size: 16px; color: #0f172a;">Ficha Técnica del Equipo
+          </h3>
+          <span id="modal-detalle-cod-pat"
+            style="font-size: 12px; font-weight: 600; background: #e2e8f0; color: #334155; padding: 2px 8px; border-radius: 5px;"></span>
+          <span id="modal-detalle-badge-op" class="badge-status"></span>
+          <span id="modal-detalle-badge-reb"></span>
+        </div>
+        <button class="btn btn-sm" id="btn-cerrar-modal-detalle" title="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-detalle-body-content">
+        <!-- Contenido generado dinámicamente con toda la información del equipo -->
+      </div>
+      <div class="modal-footer" style="justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-primary" id="btn-detalle-calc"
+            style="display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <line x1="8" y1="6" x2="16" y2="6"></line>
+              <line x1="16" y1="14" x2="16" y2="18"></line>
+              <path d="M12 14h.01"></path>
+              <path d="M8 14h.01"></path>
+            </svg>
+            <span>Abrir en Analizador de Equipos</span>
+          </button>
+          <button type="button" class="btn" id="btn-detalle-pdf"
+            style="display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+            <span>Descargar Informe PDF</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-detalle-orden-trabajo"
+            style="display: inline-flex; align-items: center; gap: 6px; background: #0284c7; border-color: #0369a1; color: #ffffff;"
+            data-tooltip-title="Completar orden de trabajo en Formularios"
+            data-tooltip="Abre la pestaña Formularios con este equipo y el Anexo 6 (orden de servicio) listos para completar campos pendientes. Al guardar se actualiza el historial y se emite la orden en ambos formatos.">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="9" y1="9" x2="15" y2="9"></line>
+              <line x1="9" y1="13" x2="15" y2="13"></line>
+              <line x1="9" y1="17" x2="13" y2="17"></line>
+            </svg>
+            <span>Completar orden en Formularios</span>
+          </button>
+          <button type="button" class="btn" id="btn-detalle-editar"
+            style="display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            <span>Editar Datos</span>
+          </button>
+          <button type="button" class="btn btn-danger" id="btn-detalle-eliminar"
+            style="display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"></path>
+              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            </svg>
+            <span>Eliminar</span>
+          </button>
+        </div>
+        <button type="button" class="btn" id="btn-cerrar-modal-detalle-footer">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GENERAR REPORTE DE ORDEN DE TRABAJO (HOSPITAL DEL NIÑO) -->
+  <div class="modal-backdrop" id="modal-reporte-ot" style="display: none; z-index: 1060;">
+    <div class="modal-dialog modal-dialog-detail" style="max-width: 820px; width: 95%;">
+      <div class="modal-header" style="border-bottom: 1.5px solid #e2e8f0; padding: 14px 20px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <div
+            style="width: 32px; height: 32px; border-radius: 8px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="9" y1="9" x2="15" y2="9"></line>
+              <line x1="9" y1="13" x2="15" y2="13"></line>
+              <line x1="9" y1="17" x2="13" y2="17"></line>
+            </svg>
+          </div>
+          <div>
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a; font-weight: 700;">Orden de servicio técnico</h3>
+            <p style="margin: 2px 0 0 0; font-size: 11.5px; color: #64748b;">
+              Se guarda junta con el formulario oficial (Anexo 6) y se entrega en dos formatos: talonario del Hospital del Niño “Dr. Ovidio Aliaga Uría” y Excel oficial.
+            </p>
+          </div>
+        </div>
+        <button class="btn btn-sm" id="btn-cerrar-modal-ot" title="Cerrar">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 20px; max-height: calc(85vh - 130px); overflow-y: auto;">
+        <!-- Banner del equipo seleccionado -->
+        <div
+          style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <div>
+            <span
+              style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #0284c7; letter-spacing: 0.5px;">Equipo
+              Seleccionado</span>
+            <strong id="ot-badge-nombre" style="font-size: 14px; color: #0f172a; display: block;">—</strong>
+            <span id="ot-badge-detalles" style="font-size: 11.5px; color: #475569;">—</span>
+          </div>
+          <span id="ot-badge-cod"
+            style="font-size: 12px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 3px 10px; border-radius: 6px; border: 1px solid #bae6fd;">HN-0000</span>
+        </div>
+
+        <!-- Selector de orden vinculada si existe -->
+        <div id="ot-wrap-ordenes-vinculadas"
+          style="display: none; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="color: #16a34a; font-weight: 700; font-size: 13px;">✓</span>
+              <div>
+                <strong style="font-size: 12px; color: #166534;">Ya hay órdenes de servicio registradas</strong>
+                <p style="margin: 0; font-size: 11px; color: #15803d;">Elija una para copiar sus datos al formulario (formulario oficial, Anexo 6):</p>
+              </div>
+            </div>
+            <select id="ot-select-orden-vinculada" class="form-control"
+              style="font-size: 12px; max-width: 280px; padding: 4px 8px;"></select>
+          </div>
+        </div>
+
+        <form id="form-orden-trabajo" onsubmit="return false;">
+          <input type="hidden" id="ot-field-equipo-id" />
+          <!-- Fila 1: Encabezado del reporte -->
+          <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px;">
+            <div>
+              <label
+                style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Fecha
+                de la Orden (DD/MM/AAAA)</label>
+              <input type="text" id="ot-field-fecha" class="form-control" placeholder="DD/MM/AAAA" required />
+            </div>
+            <div>
+              <label
+                style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Unidad
+                Solicitante / Servicio</label>
+              <input type="text" id="ot-field-unidad" class="form-control" placeholder="Ej: NEONATOLOGIA, QUIROFANO"
+                required />
+            </div>
+            <div>
+              <label
+                style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Requerimiento
+                Oficial</label>
+              <input type="text" id="ot-field-requerimiento" class="form-control"
+                placeholder="Ej: REVISION, MANTENIMIENTO PREVENTIVO" required />
+            </div>
+          </div>
+
+          <!-- Fila 2: Tipos de Servicio (Checkboxes de la plantilla) -->
+          <div
+            style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px;">
+            <label style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              Tipo de trabajo solicitado (marque lo que corresponda):
+            </label>
+            <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: #1e293b;">
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="preventivo" /> Preventivo
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="correctivo" /> Correctivo
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="instalacion" /> Instalación
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="pruebas" checked /> Pruebas
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="revision" checked /> Revisión
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;">
+                <input type="checkbox" name="ot_servicio" value="otro" /> Otro
+              </label>
+            </div>
+          </div>
+
+          <!-- Fila 3: Ubicación específica -->
+          <div style="margin-bottom: 14px;">
+            <label
+              style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Ubicación
+              Específica del Equipo</label>
+            <input type="text" id="ot-field-ubicacion" class="form-control" placeholder="Ej: NEONATOLOGIA, PISO 1" />
+          </div>
+
+          <!-- Fila 4: Bloque técnico de Reporte -->
+          <div
+            style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+            <span
+              style="display: block; font-size: 12px; font-weight: 700; color: #0284c7; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;">
+              Contenido Técnico del Reporte
+            </span>
+
+            <div style="display: grid; gap: 10px;">
+              <div>
+                <label
+                  style="display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 2px;">Descripción
+                  del problema:</label>
+                <textarea id="ot-field-problema" class="form-control" rows="2"
+                  style="font-size: 12px; resize: vertical;"
+                  placeholder="Descripción técnica del motivo o falla reportada..."></textarea>
+              </div>
+              <div>
+                <label
+                  style="display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 2px;">Diagnóstico:</label>
+                <textarea id="ot-field-diagnostico" class="form-control" rows="2"
+                  style="font-size: 12px; resize: vertical;"
+                  placeholder="Diagnóstico de ingeniería clínica / inspección..."></textarea>
+              </div>
+              <div>
+                <label
+                  style="display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 2px;">Trabajo
+                  realizado:</label>
+                <textarea id="ot-field-trabajo" class="form-control" rows="2" style="font-size: 12px; resize: vertical;"
+                  placeholder="Acciones realizadas de mantenimiento, limpieza, reemplazo..."></textarea>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div>
+                  <label
+                    style="display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 2px;">Repuestos
+                    utilizados:</label>
+                  <input type="text" id="ot-field-repuestos" class="form-control" style="font-size: 12px;"
+                    placeholder="Ej: TUBO PVC, NINGUNO, etc." />
+                </div>
+                <div>
+                  <label
+                    style="display: block; font-size: 11px; font-weight: 600; color: #475569; margin-bottom: 2px;">Pruebas
+                    y resultado:</label>
+                  <input type="text" id="ot-field-pruebas" class="form-control" style="font-size: 12px;"
+                    placeholder="Ej: PRUEBA DE ASPIRACION EXITOSA" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fila 5: Observaciones y Responsable -->
+          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 8px;">
+            <div>
+              <label
+                style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Observación
+                Oficial</label>
+              <textarea id="ot-field-observaciones" class="form-control" rows="2"
+                style="font-size: 12px; resize: vertical;"
+                placeholder="Observaciones adicionales, accesorios adaptados, estado operativo..."></textarea>
+            </div>
+            <div>
+              <label
+                style="display: block; font-size: 11.5px; font-weight: 700; color: #334155; margin-bottom: 4px;">Unidad
+                Responsable</label>
+              <input type="text" id="ot-field-generador" class="form-control" value="ELECTROMEDICINA"
+                style="font-size: 12px;" />
+              <span style="font-size: 10.5px; color: #94a3b8; margin-top: 4px; display: block;">Pie:
+                ELECTROMEDICINA</span>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer"
+        style="border-top: 1.5px solid #e2e8f0; padding: 12px 20px; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+        <button type="button" class="btn" id="btn-ot-descarga-rapida"
+          style="display: inline-flex; align-items: center; gap: 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="13 17 18 12 13 7"></polyline>
+            <polyline points="6 17 11 12 6 7"></polyline>
+          </svg>
+          <span>Descargar sin cambios</span>
+        </button>
+
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn" id="btn-cerrar-modal-ot-footer">Cancelar</button>
+          <button type="button" class="btn btn-primary" id="btn-ot-descargar-pdf"
+            style="background: #0284c7; border-color: #0369a1; display: inline-flex; align-items: center; gap: 6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Guardar y descargar ambos formatos</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREAR / EDITAR EQUIPO -->
+  <div class="modal-backdrop" id="modal-equipo">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-equipo-titulo">Registrar Equipo Biomédico</h3>
+        <button class="btn btn-sm" id="btn-cerrar-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="modal-eq-id">
+        <div class="form-grid">
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Código Institucional"
+              data-tooltip="Código único patrimonial asignado al activo por la unidad de Activos Fijos del hospital.">Código
+              Institucional *</label>
+            <input type="text" id="modal-eq-codigo" placeholder="ej. 25217 o MED-001" required>
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Código Biomédico"
+              data-tooltip="Identificador interno de ingeniería clínica para seguimiento técnico, según la Nomenclatura Global de Dispositivos Médicos y la Unidad de Gestión de Equipamiento Médico.">Código
+              Biomédico</label>
+            <input type="text" id="modal-eq-cod-bio">
+          </div>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label data-tooltip-badge data-tooltip-title="Nombre del Equipo"
+              data-tooltip="Denominación técnica genérica del equipo médico; el sistema sugiere automáticamente su vida útil oficial.">Nombre
+              del Equipo *</label>
+            <input type="text" id="modal-eq-nombre" list="lista-nombres-sugeridos" required autocomplete="off"
+              placeholder="Ej: Mesa Quirúrgica, Ventilador Mecánico...">
+            <datalist id="lista-nombres-sugeridos"></datalist>
+            <div id="modal-eq-sugerencia"
+              style="font-size: 12px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 6px 10px; margin-top: 6px; display: none; cursor: pointer;">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Marca / Fabricante</label>
+            <input type="text" id="modal-eq-marca">
+          </div>
+          <div class="form-group">
+            <label>Modelo</label>
+            <input type="text" id="modal-eq-modelo">
+          </div>
+          <div class="form-group">
+            <label>Número de Serie</label>
+            <input type="text" id="modal-eq-serie">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Servicio Clínico"
+              data-tooltip="Área hospitalaria a la que pertenece el equipo. Se usa para filtros, consolidados e informes; no incluye piso ni sala.">Servicio
+              Clínico</label>
+            <input type="text" id="modal-eq-servicio" value="General" placeholder="Ej. ALMACEN ACTIVOS FIJOS">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Ubicación Específica"
+              data-tooltip="Sitio físico exacto del equipo (piso, sala, almacén). Es independiente del servicio clínico.">Ubicación
+              Específica</label>
+            <input type="text" id="modal-eq-ubicacion" value="Quirófano / Sala" placeholder="Ej. PB - ALMACEN ACTIVOS FIJOS">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Costo de Adquisición (CA)"
+              data-tooltip="Valor original de compra en Bolivianos [Bs], necesario para la rama de Costos (C) y la regla del 50%.">Costo
+              de Adquisición (Bs)</label>
+            <input type="number" id="modal-eq-costo" value="0">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Vida Útil Estimada (EV)"
+              data-tooltip="Esperanza de vida técnica en años según las tablas de la Unidad de Gestión de Equipamiento Médico y la R.M. N° 0129/2026.">Vida Útil
+              Estimada (Años)</label>
+            <input type="number" id="modal-eq-vida-util" value="10">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Año de Fabricación"
+              data-tooltip="Año original de manufactura o instalación empleado para calcular la antigüedad real (ER).">Año
+              de Fabricación</label>
+            <input type="number" id="modal-eq-ano" value="2015">
+          </div>
+          <div class="form-group">
+            <label data-tooltip-badge data-tooltip-title="Estado Operativo"
+              data-tooltip="Condición funcional actual según clasificación normativa: A (Operativo), B (Requiere Mtto) o C (Baja recomendada).">Estado
+              Operativo</label>
+            <select id="modal-eq-estado-op">
+              <option value="A: Operativo">A: Operativo</option>
+              <option value="B: No operativo (requiere mtto)">B: No operativo (requiere mtto)</option>
+              <option value="C: Baja recomendada">C: Baja recomendada</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-cancelar-modal">Cancelar</button>
+        <button class="btn btn-primary" id="btn-guardar-modal">Guardar Equipo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ELEGANTE: CONFIRMACIÓN DE ELIMINACIÓN DE EQUIPO -->
+  <div class="modal-backdrop" id="modal-confirmar-eliminar">
+    <div class="modal-dialog modal-dialog-confirm">
+      <div class="confirm-modal-body">
+        <div class="confirm-icon-box">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+            <line x1="10" y1="11" x2="10" y2="17"></line>
+            <line x1="14" y1="11" x2="14" y2="17"></line>
+          </svg>
+        </div>
+        <div class="confirm-text-content">
+          <h3 class="confirm-title">¿Eliminar este equipo biomédico?</h3>
+          <p class="confirm-desc">
+            Se quitará <strong id="confirm-del-nombre">Equipo</strong> <span id="confirm-del-codigo"
+              class="confirm-code-pill"></span> del inventario.
+          </p>
+          <div class="confirm-details-box" id="confirm-del-detalles">
+            <!-- Detalles automáticos -->
+          </div>
+          <p class="confirm-warning-note" style="display: flex; align-items: center; gap: 6px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+            <span><strong>Atención:</strong> Esta acción no se puede deshacer y actualizará los consolidados.</span>
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer confirm-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancelar-eliminar">Cancelar</button>
+        <button type="button" class="btn btn-danger-confirm" id="btn-confirmar-eliminar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          Sí, eliminar equipo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE DIÁLOGO Y ALERTAS DEL SISTEMA (ALERTAS INTELIGENTES: DISCREPANCIA, FALTANTES, ERRORES) -->
+  <div class="modal-backdrop" id="modal-sistema-dialogo" style="display: none; z-index: 9999;">
+    <div class="modal-dialog modal-dialog-custom-alert" id="dialogo-card">
+      <div class="custom-alert-header" id="dialogo-header">
+        <div class="custom-alert-icon-wrap" id="dialogo-icon-box">
+          <!-- Icono SVG dinámico -->
+        </div>
+        <div style="flex: 1;">
+          <h3 class="custom-alert-title" id="dialogo-titulo">Alerta del Sistema</h3>
+          <p class="custom-alert-sub" id="dialogo-subtitulo">Detalle de la notificación</p>
+        </div>
+        <button type="button" class="btn btn-sm btn-close-dialog" id="btn-dialogo-cerrar"
+          title="Cerrar">&times;</button>
+      </div>
+
+      <div class="custom-alert-body" id="dialogo-body">
+        <!-- Contenido dinámico inyectado -->
+      </div>
+
+      <div class="custom-alert-footer" id="dialogo-footer">
+        <button type="button" class="btn btn-secondary" id="btn-dialogo-cancelar">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-dialogo-confirmar">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN DE BAJA MÚLTIPLE -->
+  <div class="modal-backdrop" id="modal-confirmar-eliminacion-masiva" style="display: none; z-index: 10001;">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="icon-brand-circle">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a;">Confirmar baja múltiple</h3>
+            <p style="margin: 0; font-size: 11.5px; color: var(--text-muted);">Solo el administrador con clave de seguridad puede realizar esta acción</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-bulk-cerrar-modal" title="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px;">
+        <p id="bulk-confirm-resumen" style="font-size: 13px; margin-bottom: 10px;"></p>
+        <ul id="bulk-confirm-lista"
+          style="margin: 0 0 10px 18px; max-height: 220px; overflow-y: auto; font-size: 12px; color: #374151;"></ul>
+        <p class="verif-nota">
+          Cada baja quedará registrada en la bitácora de auditoría con el usuario, la fecha y los
+          identificadores de los equipos. Esta acción no se puede deshacer desde la interfaz.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-bulk-confirmar-cancelar">Cancelar</button>
+        <button type="button" class="btn btn-danger-confirm" id="btn-bulk-confirmar-eliminar">Confirmar baja</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: VERIFICADOR DE FIRMA DIGITAL E INTEGRIDAD DEL INSTALADOR -->
+  <div class="modal-backdrop" id="modal-verificador" style="display: none; z-index: 10000;">
+    <div class="modal-dialog" style="max-width: 760px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="icon-brand-circle">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+          </span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a;">Verificación de firma e integridad</h3>
+            <p style="margin: 0; font-size: 11.5px; color: var(--text-muted);">
+              Confirme que la aplicación y el instalador son los publicados por TI
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-cerrar-verificador" title="Cerrar">&times;</button>
+      </div>
+
+      <div class="modal-body" style="padding: 16px 20px; max-height: 70vh; overflow-y: auto;">
+        <p class="verif-nota">
+          El certificado distribuido es <strong>autofirmado de uso interno</strong>. Para que Windows lo muestre como
+          «Firma válida», TI debe instalar el certificado público (.cer) en los almacenes de confianza. Este
+          verificador calcula el SHA256 real del archivo y comprueba la firma Authenticode con la API de Windows.
+        </p>
+
+        <div class="verif-seccion">
+          <h4>Ejecutable de la aplicación</h4>
+          <button type="button" class="btn btn-sm" id="btn-verificar-actual">Verificar ejecutable actual</button>
+          <div id="verif-resultado-actual"></div>
+        </div>
+
+        <div class="verif-seccion">
+          <h4>Instalador descargado</h4>
+          <input type="text" class="verif-input" id="verif-ruta-instalador"
+            placeholder="C:\Users\...\Downloads\biomed-reb_1.0.0_x64-setup.exe">
+          <button type="button" class="btn btn-sm" id="btn-verificar-instalador">Verificar instalador</button>
+          <div id="verif-resultado-instalador"></div>
+        </div>
+
+        <div class="verif-seccion">
+          <h4>Comparar con el hash publicado por TI</h4>
+          <input type="text" class="verif-input" id="verif-hash-publicado"
+            placeholder="Pegue aquí el SHA256 publicado en el portal interno">
+          <button type="button" class="btn btn-sm" id="btn-comparar-hash">Comparar SHA256</button>
+          <div id="verif-comparacion"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BARRA INFERIOR DE NAVEGACIÓN -->
+  <footer class="bottom-nav-bar" id="bottom-nav-bar">
+    <nav class="bottom-nav-pill-bar">
+      <!-- 1. BOTÓN IZQUIERDO: INVENTARIO DE EQUIPOS -->
+      <button type="button" class="bottom-tab-btn" data-tab="tab-inventario" id="bottom-btn-inventario"
+        title="Lista de equipos del hospital">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+        <span>Inventario</span>
+        <span class="bottom-tab-badge" id="bottom-badge-inventario">0</span>
+      </button>
+
+      <!-- 1b. BOTÓN: CAPTURA DE ANEXOS (JUNTO AL INVENTARIO) -->
+      <button type="button" class="bottom-tab-btn bottom-tab-btn-capture" data-tab="tab-captura-anexos" id="bottom-btn-captura"
+        title="Registrar formularios técnicos y actualizaciones del equipo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="8" y1="13" x2="16" y2="13"></line>
+          <line x1="8" y1="17" x2="13" y2="17"></line>
+        </svg>
+        <span>Formularios</span>
+      </button>
+
+      <!-- 2. BOTÓN CENTRO: LOGO INSTITUCIONAL (INICIO) -->
+      <button type="button" class="bottom-tab-btn bottom-tab-btn-brand active" data-tab="tab-inicio"
+        id="bottom-btn-brand" title="BIOMED-REB - Inicio">
+        <img src="/LogoU2.png" alt="BIOMED-REB" class="bottom-tab-brand-img"
+          onerror="this.onerror=null; this.src='LogoU2.png';">
+      </button>
+
+      <!-- 3. BOTÓN DERECHO: DESPLEGABLE INFORMES Y ANALIZADOR DE EQUIPOS -->
+      <div class="bottom-nav-dropdown-wrap">
+        <button type="button" class="bottom-tab-btn" id="bottom-btn-calc-inf"
+          title="Informes, presupuesto y análisis de equipos">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Informes y análisis</span>
+          <svg class="chevron-indicator" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+          </svg>
+        </button>
+
+        <!-- POPOVER DESPLEGABLE -->
+        <div class="bottom-popover" id="popover-calc-inf">
+          <div class="popover-header">Informes y análisis</div>
+          <button type="button" class="popover-item" data-tab-target="tab-informes" id="popover-btn-inf">
+            <div class="popover-texts">
+              <strong>Informes y presupuesto</strong>
+              <span>Dictámenes, órdenes de trabajo y proyección de inversión</span>
+            </div>
+          </button>
+          <button type="button" class="popover-item" data-tab-target="tab-calculadora" id="popover-btn-calc">
+            <div class="popover-texts">
+              <strong>Analizador de equipos</strong>
+              <span>Cómo se calcula y se prioriza la reposición</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    </nav>
+  </footer>
+
+  <!-- MODAL: CONFIRMACIÓN CON CLAVE DE SEGURIDAD PARA ELIMINAR EQUIPOS -->
+  <div class="modal-backdrop" id="modal-auth-maestro-req" style="display: none; z-index: 100000;">
+    <div class="modal-dialog" style="max-width: 440px;">
+      <div class="modal-header">
+        <div>
+          <h3>Clave de Seguridad Requerida</h3>
+          <p style="margin: 2px 0 0 0; font-size: 12px; color: #6b7280;">Acción crítica: baja patrimonial de equipo biomédico</p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-cerrar-auth-maestro-req">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 18px 20px;">
+        <p style="font-size: 13px; color: #374151; margin-bottom: 14px; line-height: 1.5;">
+          Para eliminar permanentemente un equipo del inventario hospitalario, ingrese la <strong>Clave de Seguridad</strong> autorizada:
+        </p>
+        <div class="form-group" style="margin-bottom: 8px;">
+          <label for="input-clave-maestro-auth">Clave de Seguridad</label>
+          <input type="password" id="input-clave-maestro-auth" class="auth-input"
+            placeholder="Ingrese la clave de seguridad">
+          <span id="txt-error-auth-maestro"
+            style="display: none; color: #dc2626; font-size: 12px; font-weight: 500; margin-top: 5px;">Clave de
+            seguridad incorrecta. Intente nuevamente.</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancelar-auth-maestro-req">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-confirmar-auth-maestro-req">Validar y continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR NUEVO USUARIO EN PANEL DE CONTROL -->
+  <div class="modal-backdrop" id="modal-crear-usuario" style="display: none; z-index: 100000;">
+    <div class="modal-dialog" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="icon-brand-circle">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="8.5" cy="7" r="4"></circle>
+              <line x1="20" y1="8" x2="20" y2="14"></line>
+              <line x1="23" y1="11" x2="17" y2="11"></line>
+            </svg>
+          </span>
+          <div>
+            <h3 style="margin: 0; font-size: 16px; color: #0f172a;">Registrar Nuevo Usuario</h3>
+            <p style="margin: 0; font-size: 11.5px; color: var(--text-muted);">Asignación de credenciales
+              institucionales y nivel de acceso</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-cerrar-modal-crear-usuario">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 18px 20px;">
+        <form id="form-crear-usuario" onsubmit="return false;">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Nombre Completo del
+              Funcionario:</label>
+            <input type="text" id="nuevo-usr-nombre" class="auth-input" placeholder="Ej: Ing. Carlos Morales" required
+              style="width: 100%; padding: 0 12px;">
+          </div>
+          <div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Identificador de Usuario:</label>
+              <input type="text" id="nuevo-usr-usuario" class="auth-input" placeholder="Ej: cmorales" required
+                style="width: 100%; padding: 0 12px;">
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Clave Inicial:</label>
+              <input type="password" id="nuevo-usr-clave" class="auth-input" placeholder="Clave de acceso" required
+                style="width: 100%; padding: 0 12px;">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Cargo Hospitalario / Servicio:</label>
+            <input type="text" id="nuevo-usr-cargo" class="auth-input" placeholder="Ej: Técnico en Equipos Quirúrgicos"
+              required style="width: 100%; padding: 0 12px;">
+          </div>
+          <div class="form-grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Perfil Base:</label>
+              <select id="nuevo-usr-rol"
+                style="width: 100%; height: 42px; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 0 10px; font-size: 13px;">
+                <option value="personal">Personal Biomédico</option>
+                <option value="maestro">Administrador</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label style="font-weight: 700; font-size: 12px; margin-bottom: 4px;">Nivel de Acceso:</label>
+              <select id="nuevo-usr-nivel"
+                style="width: 100%; height: 42px; border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 0 10px; font-size: 13px;">
+                <option value="operativo">Uso diario</option>
+                <option value="lectura">Solo consulta</option>
+                <option value="editable">Edición completa</option>
+              </select>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer"
+        style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-secondary" id="btn-cancelar-crear-usuario">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btn-guardar-nuevo-usuario"
+          style="background: #980433; border-color: #7b0228;">Guardar Usuario</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GLOSARIO DE TÉRMINOS (LENGUAJE CLARO PRIMERO, CÓDIGO DESPUÉS) -->
+  <div class="modal-backdrop" id="modal-glosario" style="display: none; z-index: 100001;"
+    role="dialog" aria-modal="true" aria-labelledby="glosario-titulo">
+    <div class="modal-dialog glosario-dialog" style="max-width: 860px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="glosario-titulo">Glosario: ¿qué significa cada término?</h3>
+          <p style="margin: 2px 0 0 0; font-size: 12px; color: #6b7280;">
+            Busque una palabra, un número de formulario o una sigla. Siempre mostramos primero el nombre comprensible.
+          </p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-cerrar-glosario" aria-label="Cerrar glosario">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px; max-height: 70vh; overflow: auto;">
+        <div class="glosario-buscar-wrap">
+          <input type="search" id="glosario-buscar" placeholder="Ej.: ficha técnica, Anexo 7, OT, urgente, UGEM..."
+            aria-label="Buscar en el glosario">
+          <span class="anlz-match-count" id="glosario-conteo">0 definiciones</span>
+        </div>
+        <div id="glosario-contenido" class="glosario-contenido"></div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; background: #f8fafc; border-top: 1px solid #e2e8f0;">
+        <span style="font-size: 12px; color: #64748b;">
+          <a href="#" data-glosario-termino="Resolución Ministerial N° 0129/2026">Ver la norma (R.M. N° 0129/2026)</a>
+        </span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-cerrar-glosario-footer">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICACIÓN -->
+  <div class="toast-msg" id="toast">Notificación</div>
+
+</body>
+
+</html>

@@ -1,0 +1,289 @@
+// Configuración de Firebase desde variables de entorno (Vite)
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "",
+  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL || "",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "",
+};
+
+/**
+ * Sincronizacion en tiempo real: LAN (peer-to-peer simple) + Firebase (nube).
+ * Mantiene localStorage como cache local.
+ *
+ * Modos:
+ *  - "offline": solo localStorage, sin red.
+ *  - "lan": sincroniza con la primera maquina que actua como servidor local.
+ *  - "cloud": sincroniza con Firebase (tiempo real).
+ *  - "hybrid": LAN + cloud (Firebase como respaldo).
+ */
+import { guardarEnBackendServer, sincronizarConBackendServer } from "./storage.js";
+
+const SYNC_KEY_MODE = "audimed_sync_mode";
+const SYNC_KEY_HOSPITAL = "audimed_sync_hospital";
+const SYNC_KEY_HOSPITAL_PASS = "audimed_sync_hospital_pass_hash";
+const SYNC_KEY_FIREBASE = "audimed_sync_firebase_config";
+const SYNC_KEY_LEADER = "audimed_sync_leader_id";
+
+let firebaseApp = null;
+let firebaseDb = null;
+let firebaseReady = false;
+let syncMode = "offline";
+let hospitalId = null;
+let leaderId = null;
+let peers = [];
+let heartbeatTimer = null;
+let syncListeners = [];
+
+export function onSyncChange(cb) { syncListeners.push(cb); }
+function notifySync(state) { syncListeners.forEach(cb => { try { cb(state); } catch (_) {} }); }
+
+// ---------- Hash simple para contraseña de hospital ----------
+async function hashPassword(pass) {
+  if (!pass) return "";
+  try {
+    const buf = new TextEncoder().encode(pass);
+    const hash = await crypto.subtle.digest("SHA-256", buf);
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+  } catch (_) {
+    return pass;
+  }
+}
+
+// ---------- Configuración ----------
+export function getSyncConfig() {
+  return {
+    mode: localStorage.getItem(SYNC_KEY_MODE) || "offline",
+    hospitalId: localStorage.getItem(SYNC_KEY_HOSPITAL) || "",
+    firebaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_FIREBASE) || JSON.stringify(DEFAULT_FIREBASE_CONFIG)),
+  };
+}
+
+export async function setSyncConfig({ mode, hospitalId: hid, password, firebaseConfig }) {
+  if (mode) {
+    syncMode = mode;
+    localStorage.setItem(SYNC_KEY_MODE, mode);
+  }
+  if (hid) {
+    hospitalId = hid;
+    localStorage.setItem(SYNC_KEY_HOSPITAL, hid);
+  }
+  if (password) {
+    const h = await hashPassword(password);
+    localStorage.setItem(SYNC_KEY_HOSPITAL_PASS, h);
+  }
+  if (firebaseConfig) {
+    localStorage.setItem(SYNC_KEY_FIREBASE, JSON.stringify(firebaseConfig));
+  }
+  notifySync({ mode: syncMode, hospitalId, firebaseReady });
+  return { ok: true };
+}
+
+// ---------- Firebase ----------
+export async function initFirebase(config) {
+  const cfg = config || DEFAULT_FIREBASE_CONFIG;
+  if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
+    firebaseReady = false;
+    return { ok: false, error: "Configuración de Firebase incompleta." };
+  }
+  try {
+    // Cargar SDK de Firebase dinámicamente (solo si está disponible)
+    if (typeof window !== "undefined" && !window.firebase) {
+      // Intentar cargar desde CDN
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js";
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      await new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js";
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    if (window.firebase && !window.firebase.apps?.length) {
+      firebaseApp = window.firebase.initializeApp(config);
+    } else if (window.firebase?.apps?.length) {
+      firebaseApp = window.firebase.app();
+    }
+    firebaseDb = window.firebase.database();
+    // Autenticación anónima (permite que las reglas auth != null funcionen)
+    try {
+      const auth = window.firebase.auth();
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+    } catch (authErr) {
+      console.warn("Anonymous auth failed:", authErr?.message);
+    }
+    firebaseReady = true;
+    notifySync({ mode: syncMode, hospitalId, firebaseReady: true });
+    return { ok: true };
+  } catch (err) {
+    firebaseReady = false;
+    console.error("Firebase init error:", err);
+    return { ok: false, error: err?.message || "Error al inicializar Firebase." };
+  }
+}
+
+// ---------- Rutas por hospital ----------
+function dbPath(collection) {
+  const hid = hospitalId || "default";
+  return `hospitals/${hid}/${collection}`;
+}
+
+// ---------- Push / Pull de datos ----------
+export async function pushToCloud(collection, data) {
+  if (!firebaseReady || !firebaseDb) return { ok: false, error: "Firebase no inicializado." };
+  try {
+    await firebaseDb.ref(dbPath(collection)).set(data);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message };
+  }
+}
+
+export async function pullFromCloud(collection) {
+  if (!firebaseReady || !firebaseDb) return { ok: false, error: "Firebase no inicializado.", data: null };
+  try {
+    const snap = await firebaseDb.ref(dbPath(collection)).get();
+    return { ok: true, data: snap.val() };
+  } catch (err) {
+    return { ok: false, error: err?.message, data: null };
+  }
+}
+
+export function listenCloud(collection, callback) {
+  if (!firebaseReady || !firebaseDb) return () => {};
+  const ref = firebaseDb.ref(dbPath(collection));
+  const handler = (snap) => callback(snap.val());
+  ref.on("value", handler);
+  return () => ref.off("value", handler);
+}
+
+// ---------- Sincronización LAN simple (vía BroadcastChannel + servidor local) ----------
+// Nota: para sincronización real entre máquinas distintas en LAN se requiere
+// un servidor HTTP/WebSocket (Rust/Tauri) o WebRTC. Aquí se implementa el
+// descubrimiento y heartbeat básico; la sincronización efectiva entre máquinas
+// se realiza vía Firebase cuando está habilitado.
+
+let lanLeader = null;
+let lanHeartbeat = null;
+
+export function startLanDiscovery() {
+  if (typeof BroadcastChannel === "undefined") return;
+  const ch = new BroadcastChannel("audimed_lan_discovery");
+  ch.onmessage = (ev) => {
+    const msg = ev.data || {};
+    if (msg.type === "heartbeat" && msg.leaderId) {
+      lanLeader = msg.leaderId;
+    }
+    if (msg.type === "whoisleader") {
+      if (leaderId) {
+        ch.postMessage({ type: "heartbeat", leaderId, hospitalId });
+      }
+    }
+  };
+  // Heartbeat si somos líder
+  if (leaderId) {
+    lanHeartbeat = setInterval(() => {
+      ch.postMessage({ type: "heartbeat", leaderId, hospitalId });
+    }, 5000);
+  }
+  // Consultar líder
+  ch.postMessage({ type: "whoisleader" });
+  return ch;
+}
+
+export function claimLeadership() {
+  leaderId = "machine-" + Math.random().toString(36).slice(2, 10);
+  localStorage.setItem(SYNC_KEY_LEADER, leaderId);
+  startLanDiscovery();
+  notifySync({ mode: syncMode, hospitalId, leaderId, isLeader: true });
+  return leaderId;
+}
+
+export function releaseLeadership() {
+  leaderId = null;
+  localStorage.removeItem(SYNC_KEY_LEADER);
+  if (lanHeartbeat) { clearInterval(lanHeartbeat); lanHeartbeat = null; }
+  notifySync({ mode: syncMode, hospitalId, leaderId: null, isLeader: false });
+}
+
+// ---------- Auto-conexión de peers ----------
+export async function autoConnectPeer() {
+  // 1. Intentar descubrir hospitalId vía LAN
+  const ch = startLanDiscovery();
+  await new Promise(r => setTimeout(r, 2000));
+  if (lanLeader && !hospitalId) {
+    // Pedir hospitalId al líder (simplificado: se asume que el líder
+    // comparte su hospitalId vía heartbeat, ya incluido arriba).
+    // En esta versión, el peer debe configurar manualmente o usar Firebase.
+  }
+  // 2. Si Firebase está habilitado, sincronizar desde la nube
+  const cfg = getSyncConfig();
+  if (cfg.mode === "cloud" || cfg.mode === "hybrid") {
+    if (cfg.firebaseConfig) {
+      await initFirebase(cfg.firebaseConfig);
+    }
+    if (firebaseReady && cfg.hospitalId) {
+      hospitalId = cfg.hospitalId;
+      notifySync({ mode: syncMode, hospitalId, firebaseReady: true });
+    }
+  }
+  return { ok: true, hospitalId, firebaseReady };
+}
+
+// ---------- Sincronización completa ----------
+export async function sincronizarTodo() {
+  const cfg = getSyncConfig();
+  syncMode = cfg.mode;
+  hospitalId = cfg.hospitalId;
+
+  if (firebaseReady && (syncMode === "cloud" || syncMode === "hybrid")) {
+    // Pull de datos desde Firebase
+    const equiposRes = await pullFromCloud("equipos");
+    if (equiposRes.ok && Array.isArray(equiposRes.data)) {
+      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
+    }
+    const evalsRes = await pullFromCloud("evaluaciones");
+    if (evalsRes.ok && Array.isArray(evalsRes.data)) {
+      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evalsRes.data));
+    }
+    const anexosRes = await pullFromCloud("anexos");
+    if (anexosRes.ok && anexosRes.data) {
+      localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosRes.data));
+    }
+    notifySync({ mode: syncMode, hospitalId, firebaseReady: true, synced: true });
+  }
+  return { ok: true };
+}
+
+// ---------- Inicialización ----------
+export async function initSync() {
+  const cfg = getSyncConfig();
+  syncMode = cfg.mode;
+  hospitalId = cfg.hospitalId;
+  if (cfg.firebaseConfig) {
+    await initFirebase(cfg.firebaseConfig);
+  }
+  if (syncMode === "lan" || syncMode === "hybrid") {
+    startLanDiscovery();
+  }
+  if (syncMode === "cloud" || syncMode === "hybrid") {
+    await autoConnectPeer();
+  }
+  await sincronizarTodo();
+  notifySync({ mode: syncMode, hospitalId, firebaseReady, leaderId, isLeader: !!leaderId });
+  return { ok: true, mode: syncMode, hospitalId, firebaseReady };
+}
+
+export function getSyncStatus() {
+  return { mode: syncMode, hospitalId, firebaseReady, leaderId, isLeader: !!leaderId, peers };
+}
