@@ -16,8 +16,9 @@ const DEFAULT_SUPABASE_CONFIG = {
 let supabase = null;
 let supabaseReady = false;
 let hospitalId = null;
-let realtimeChannels = [];
+let realtimeUnsubs = [];
 let syncListeners = [];
+let initPromise = null;
 
 export function onSyncChange(cb) { syncListeners.push(cb); }
 function notifySync(state) { syncListeners.forEach(cb => { try { cb(state); } catch (_) {} }); }
@@ -91,8 +92,9 @@ export async function seleccionarHospital(id, password) {
   return { ok: true, hospitalId: id };
 }
 
-// ---------- Supabase ----------
+// ---------- Supabase (singleton) ----------
 export async function initSupabase(config) {
+  if (supabase) return { ok: true }; // ya inicializado
   const cfg = config || DEFAULT_SUPABASE_CONFIG;
   if (!cfg || !cfg.url || !cfg.anonKey) {
     supabaseReady = false;
@@ -100,12 +102,9 @@ export async function initSupabase(config) {
   }
   try {
     supabase = createClient(cfg.url, cfg.anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true },
+      auth: { persistSession: false, autoRefreshToken: false },
       realtime: { params: { eventsPerSecond: 10 } }
     });
-    // Auth anónima
-    const { data, error } = await supabase.auth.signInAnonymously();
-    if (error) console.warn("Anonymous auth error:", error.message);
     supabaseReady = true;
     notifySync({ hospitalId, supabaseReady: true });
     return { ok: true };
@@ -118,7 +117,6 @@ export async function initSupabase(config) {
 
 // ---------- Rutas por hospital ----------
 function tableName(collection) {
-  // Mapear colecciones a tablas
   const map = { equipos: "equipos", evaluaciones: "evaluaciones", anexos: "anexos" };
   return map[collection] || collection;
 }
@@ -130,8 +128,6 @@ export async function pushToCloud(collection, data) {
   if (!hid) return { ok: false, error: "No hay hospital seleccionado." };
   try {
     const table = tableName(collection);
-    // Upsert: borrar datos anteriores del hospital y insertar nuevos
-    // Para simplificar, usamos delete + insert
     await supabase.from(table).delete().eq("hospital_id", hid);
     if (Array.isArray(data) && data.length > 0) {
       const rows = data.map(item => ({ ...item, hospital_id: hid }));
@@ -171,17 +167,14 @@ export function listenCloud(collection, callback) {
   const channel = supabase
     .channel(`${table}_${hid}`)
     .on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
-      // Solo procesar cambios del mismo hospital
       const row = payload.new || payload.old;
       if (row && row.hospital_id === hid) {
-        // Re-pull all data for simplicity
         pullFromCloud(collection).then(res => {
           if (res.ok) callback(res.data);
         });
       }
     })
     .subscribe();
-  realtimeChannels.push(channel);
   return () => {
     try { supabase.removeChannel(channel); } catch (_) {}
   };
@@ -202,7 +195,6 @@ export async function sincronizarTodo() {
   try {
     const equiposRes = await pullFromCloud("equipos");
     if (equiposRes.ok && Array.isArray(equiposRes.data)) {
-      // Strip hospital_id before storing locally
       const equipos = equiposRes.data.map(({ hospital_id, ...rest }) => rest);
       localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
       if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
@@ -217,15 +209,15 @@ export async function sincronizarTodo() {
     const anexosRes = await pullFromCloud("anexos");
     if (anexosRes.ok && Array.isArray(anexosRes.data)) {
       const anexos = anexosRes.data.map(({ hospital_id, ...rest }) => rest);
-      // Reconstruct anexos object
       const anexosObj = {};
       anexos.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
       if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
     }
 
-    // Tiempo real: escuchar cambios remotos
-    realtimeChannels.forEach(ch => { try { supabase.removeChannel(ch); } catch (_) {} });
-    realtimeChannels = [];
+    // Limpiar listeners anteriores
+    realtimeUnsubs.forEach(u => { try { u(); } catch (_) {} });
+    realtimeUnsubs = [];
+    // Tiempo real
     const unsubEquipos = listenCloud("equipos", (data) => {
       if (Array.isArray(data)) {
         const equipos = data.map(({ hospital_id, ...rest }) => rest);
@@ -242,7 +234,16 @@ export async function sincronizarTodo() {
         localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evals));
       }
     });
-    realtimeChannels.push(unsubEquipos, unsubEvals);
+    const unsubAnexos = listenCloud("anexos", (data) => {
+      if (Array.isArray(data)) {
+        const anexos = data.map(({ hospital_id, ...rest }) => rest);
+        const anexosObj = {};
+        anexos.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
+        if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
+      }
+    });
+
+    realtimeUnsubs.push(unsubEquipos, unsubEvals, unsubAnexos);
 
     notifySync({ hospitalId, supabaseReady: true, synced: true });
     return { ok: true };
