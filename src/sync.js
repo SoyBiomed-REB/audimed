@@ -6,10 +6,13 @@ import { createClient } from "@supabase/supabase-js";
 
 const SYNC_KEY_SUPABASE = "audimed_sync_supabase_config";
 
-const DEFAULT_SUPABASE_CONFIG = {
-  url: "https://isvyrbhfdfeonxfsqrvn.supabase.co",
-  anonKey: "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6",
-};
+// Configuracion desde variables de entorno (Vite) o valores por defecto
+function getDefaultConfig() {
+  return {
+    url: (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_URL) || "https://isvyrbhfdfeonxfsqrvn.supabase.co",
+    anonKey: (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_ANON_KEY) || "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6",
+  };
+}
 
 let supabase = null;
 let supabaseReady = false;
@@ -22,7 +25,7 @@ function notifySync(state) { syncListeners.forEach(cb => { try { cb(state); } ca
 // ---------- Config ----------
 export function getSyncConfig() {
   return {
-    supabaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_SUPABASE) || JSON.stringify(DEFAULT_SUPABASE_CONFIG)),
+    supabaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_SUPABASE) || JSON.stringify(getDefaultConfig())),
   };
 }
 
@@ -37,7 +40,7 @@ export async function setSyncConfig({ supabaseConfig }) {
 // ---------- Supabase (singleton) ----------
 export async function initSupabase(config) {
   if (supabase) return { ok: true };
-  const cfg = config || DEFAULT_SUPABASE_CONFIG;
+  const cfg = config || getDefaultConfig();
   if (!cfg || !cfg.url || !cfg.anonKey) {
     supabaseReady = false;
     return { ok: false, error: "Configuracion de Supabase incompleta." };
@@ -121,6 +124,14 @@ export async function sincronizarTodo() {
   if (!supabaseReady) return { ok: false, error: "Supabase no inicializado." };
 
   try {
+    // Limpiar cache local antes de cargar desde Supabase
+    localStorage.removeItem("biomed_reb_equipos");
+    localStorage.removeItem("biomed_reb_evaluaciones");
+    localStorage.removeItem("biomed_reb_anexos");
+    if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
+      try { window.invalidarCacheEquipos(); } catch (_) {}
+    }
+
     const equiposRes = await pullFromCloud("equipos");
     if (equiposRes.ok && Array.isArray(equiposRes.data) && equiposRes.data.length > 0) {
       localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
@@ -140,8 +151,6 @@ export async function sincronizarTodo() {
     }
 
     // Tiempo real
-    realtimeUnsubs.forEach(u => { try { u(); } catch (_) {} });
-    realtimeUnsubs = [];
     const unsubEquipos = listenCloud("equipos", (data) => {
       if (Array.isArray(data) && data.length > 0) {
         localStorage.setItem("biomed_reb_equipos", JSON.stringify(data));
@@ -156,14 +165,6 @@ export async function sincronizarTodo() {
         localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data));
       }
     });
-    const unsubAnexos = listenCloud("anexos", (data) => {
-      if (Array.isArray(data) && data.length > 0) {
-        const anexosObj = {};
-        data.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
-        if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
-      }
-    });
-    realtimeUnsubs.push(unsubEquipos, unsubEvals, unsubAnexos);
 
     notifySync({ supabaseReady: true, synced: true });
     return { ok: true };
@@ -173,24 +174,10 @@ export async function sincronizarTodo() {
   }
 }
 
-// ---------- Auto-conexión ----------
-export async function autoConnectPeer() {
-  const cfg = getSyncConfig();
-  if (cfg.supabaseConfig) {
-    await initSupabase(cfg.supabaseConfig);
-  }
-  if (supabaseReady) {
-    await sincronizarTodo();
-  }
-  return { ok: true, supabaseReady };
-}
-
 // ---------- Inicialización ----------
 export async function initSync() {
   const cfg = getSyncConfig();
-  if (cfg.supabaseConfig) {
-    await initSupabase(cfg.supabaseConfig);
-  }
+  await initSupabase(cfg.supabaseConfig);
   if (supabaseReady) {
     await sincronizarTodo();
   }
