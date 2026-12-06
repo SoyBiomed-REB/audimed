@@ -86,6 +86,7 @@ function localFileStoragePlugin() {
 }
 
 export default defineConfig({
+  base: process.env.GITHUB_PAGES ? "/audimed/" : "/",
   clearScreen: false,
   plugins: [localFileStoragePlugin()],
   server: {
