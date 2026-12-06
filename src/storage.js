@@ -1,7 +1,6 @@
 /**
  * Gestor de Persistencia y Almacenamiento Local (Tauri & Web)
  */
-import initialData from "../initial_data.json" with { type: "json" };
 import {
   coincideBusqueda,
   coincideEquipoBusqueda,
@@ -23,6 +22,20 @@ import {
   hidratarEquipos,
   fotosDelEquipo
 } from "./fotoStorage.js";
+
+let _initialDataCache = null;
+async function cargarInitialData() {
+  if (_initialDataCache) return _initialDataCache;
+  try {
+    const mod = await import("../initial_data.json", { with: { type: "json" } });
+    _initialDataCache = mod.default || {};
+  } catch (_) {
+    _initialDataCache = {};
+  }
+  return _initialDataCache;
+}
+// Synchronous fallback (initialData may not be available in web build)
+const initialData = {};
 
 const STORAGE_KEY_EQUIPOS = "biomed_reb_equipos";
 const STORAGE_KEY_EVALS = "biomed_reb_evaluaciones";
