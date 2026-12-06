@@ -12,7 +12,9 @@
     "desktop:build": "tauri build --no-bundle",
     "desktop:installer": "tauri build && powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\postbuild.ps1",
     "cert:generar": "powershell -NoProfile -ExecutionPolicy Bypass -File certs\\generar-certificado.ps1",
-    "cert:confiar": "powershell -NoProfile -ExecutionPolicy Bypass -File certs\\instalar-certificado-confianza.ps1"
+    "cert:confiar": "powershell -NoProfile -ExecutionPolicy Bypass -File certs\\instalar-certificado-confianza.ps1",
+    "serve:lan": "node server.js",
+    "serve:lan:port": "node server.js"
   },
   "dependencies": {
     "fflate": "^0.8.3",

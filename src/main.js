@@ -8354,3 +8354,68 @@ import("./sync.js").then((sync) => {
   // Auto-init on load
   sync.initSync().then(() => refrescarEstadoSync()).catch(() => refrescarEstadoSync());
 }).catch(err => console.error("Sync module error:", err));
+
+
+// ==========================================================================
+// CONEXION LAN (servidor local)
+// ==========================================================================
+document.getElementById("btn-lan-conectar")?.addEventListener("click", async () => {
+  const ip = document.getElementById("lan-server-ip")?.value?.trim();
+  if (!ip) { mostrarToast("Ingrese la IP del servidor LAN.", "warning"); return; }
+  const url = ip.startsWith("http") ? ip : `http://${ip}`;
+  try {
+    // Verificar que el servidor responde
+    const res = await fetch(`${url}/api/storage`, { method: "GET", cache: "no-store" });
+    if (!res.ok) throw new Error("Servidor no responde");
+    const data = await res.json();
+    // Guardar URL del servidor LAN en localStorage
+    localStorage.setItem("audimed_lan_server_url", url);
+    // Sincronizar datos desde el servidor
+    if (data && data.equipos) {
+      localStorage.setItem("biomed_reb_equipos", JSON.stringify(data.equipos));
+      if (typeof window.invalidarCacheEquipos === "function") window.invalidarCacheEquipos();
+    }
+    if (data.evaluaciones) localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data.evaluaciones));
+    if (data.anexos) localStorage.setItem("biomed_reb_anexos", JSON.stringify(data.anexos));
+    const st = document.getElementById("lan-status");
+    if (st) st.textContent = `LAN: conectado a ${url}`;
+    mostrarToast("Conectado al servidor LAN. Datos sincronizados.", "success");
+    if (typeof window.cargarInventario === "function") window.cargarInventario({ soloTabla: true });
+  } catch (err) {
+    const st = document.getElementById("lan-status");
+    if (st) st.textContent = `LAN: error de conexion (${err.message})`;
+    mostrarToast("No se pudo conectar al servidor LAN.", "error");
+  }
+});
+
+document.getElementById("btn-lan-desconectar")?.addEventListener("click", () => {
+  localStorage.removeItem("audimed_lan_server_url");
+  const st = document.getElementById("lan-status");
+  if (st) st.textContent = "LAN: desconectado";
+  mostrarToast("Desconectado del servidor LAN.", "success");
+});
+
+// Auto-conectar al servidor LAN guardado
+(async () => {
+  const url = localStorage.getItem("audimed_lan_server_url");
+  if (url) {
+    try {
+      const res = await fetch(`${url}/api/storage`, { method: "GET", cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.equipos) {
+          localStorage.setItem("biomed_reb_equipos", JSON.stringify(data.equipos));
+          if (typeof window.invalidarCacheEquipos === "function") window.invalidarCacheEquipos();
+        }
+        if (data.evaluaciones) localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data.evaluaciones));
+        if (data.anexos) localStorage.setItem("biomed_reb_anexos", JSON.stringify(data.anexos));
+        const st = document.getElementById("lan-status");
+        if (st) st.textContent = `LAN: conectado a ${url}`;
+        if (typeof window.cargarInventario === "function") window.cargarInventario({ soloTabla: true });
+      }
+    } catch (_) {
+      const st = document.getElementById("lan-status");
+      if (st) st.textContent = "LAN: servidor no disponible";
+    }
+  }
+})();
