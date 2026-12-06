@@ -1,29 +1,23 @@
 /**
- * Sincronizacion en tiempo real con Firebase.
+ * Sincronizacion en tiempo real con Supabase.
  * Mantiene localStorage como cache local.
  */
-const SYNC_KEY_MODE = "audimed_sync_mode";
+import { createClient } from "@supabase/supabase-js";
+
 const SYNC_KEY_HOSPITAL = "audimed_sync_hospital";
 const SYNC_KEY_HOSPITALES = "audimed_sync_hospitales";
-const SYNC_KEY_FIREBASE = "audimed_sync_firebase_config";
+const SYNC_KEY_SUPABASE = "audimed_sync_supabase_config";
 
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBJQPCvWPOjJG9CB_V3tAPynK0s7T_jDVk",
-  authDomain: "hospital-ni.firebaseapp.com",
-  databaseURL: "https://hospital-ni-default-rtdb.firebaseio.com",
-  projectId: "hospital-ni",
-  storageBucket: "hospital-ni.firebasestorage.app",
-  messagingSenderId: "835537354357",
-  appId: "1:835537354357:web:0640b44f8e0374516c423c",
+const DEFAULT_SUPABASE_CONFIG = {
+  url: "https://isvyrbhfdfeonxfsqrvn.supabase.co",
+  anonKey: "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6",
 };
 
-let firebaseApp = null;
-let firebaseDb = null;
-let firebaseAuth = null;
-let firebaseReady = false;
+let supabase = null;
+let supabaseReady = false;
 let hospitalId = null;
+let realtimeChannels = [];
 let syncListeners = [];
-let realtimeUnsubs = [];
 
 export function onSyncChange(cb) { syncListeners.push(cb); }
 function notifySync(state) { syncListeners.forEach(cb => { try { cb(state); } catch (_) {} }); }
@@ -43,13 +37,12 @@ async function hashPassword(pass) {
 // ---------- Config ----------
 export function getSyncConfig() {
   return {
-    mode: "cloud",
     hospitalId: localStorage.getItem(SYNC_KEY_HOSPITAL) || "",
-    firebaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_FIREBASE) || JSON.stringify(DEFAULT_FIREBASE_CONFIG)),
+    supabaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_SUPABASE) || JSON.stringify(DEFAULT_SUPABASE_CONFIG)),
   };
 }
 
-export async function setSyncConfig({ hospitalId: hid, password, firebaseConfig }) {
+export async function setSyncConfig({ hospitalId: hid, password, supabaseConfig }) {
   if (password) {
     const h = await hashPassword(password);
     localStorage.setItem(SYNC_KEY_HOSPITAL_PASS, h);
@@ -59,10 +52,10 @@ export async function setSyncConfig({ hospitalId: hid, password, firebaseConfig 
     hospitalId = hid;
     localStorage.setItem(SYNC_KEY_HOSPITAL, hid);
   }
-  if (firebaseConfig) {
-    localStorage.setItem(SYNC_KEY_FIREBASE, JSON.stringify(firebaseConfig));
+  if (supabaseConfig) {
+    localStorage.setItem(SYNC_KEY_SUPABASE, JSON.stringify(supabaseConfig));
   }
-  notifySync({ mode: "cloud", hospitalId, firebaseReady });
+  notifySync({ hospitalId, supabaseReady });
   return { ok: true };
 }
 
@@ -93,73 +86,61 @@ export async function seleccionarHospital(id, password) {
   }
   hospitalId = id;
   localStorage.setItem(SYNC_KEY_HOSPITAL, id);
-  if (firebaseReady) await sincronizarTodo();
-  notifySync({ mode: "cloud", hospitalId, firebaseReady });
+  if (supabaseReady) await sincronizarTodo();
+  notifySync({ hospitalId, supabaseReady });
   return { ok: true, hospitalId: id };
 }
 
-// ---------- Firebase ----------
-export async function initFirebase(config) {
-  const cfg = config || DEFAULT_FIREBASE_CONFIG;
-  if (!cfg || !cfg.apiKey || !cfg.databaseURL) {
-    firebaseReady = false;
-    return { ok: false, error: "Configuración de Firebase incompleta." };
+// ---------- Supabase ----------
+export async function initSupabase(config) {
+  const cfg = config || DEFAULT_SUPABASE_CONFIG;
+  if (!cfg || !cfg.url || !cfg.anonKey) {
+    supabaseReady = false;
+    return { ok: false, error: "Configuración de Supabase incompleta." };
   }
   try {
-    if (typeof window !== "undefined" && !window.firebase) {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js";
-        s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
-      await new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js";
-        s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
-      await new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js";
-        s.onload = resolve; s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-    if (window.firebase && !window.firebase.apps?.length) {
-      firebaseApp = window.firebase.initializeApp(cfg);
-    } else if (window.firebase?.apps?.length) {
-      firebaseApp = window.firebase.app();
-    }
-    firebaseDb = window.firebase.database();
+    supabase = createClient(cfg.url, cfg.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true },
+      realtime: { params: { eventsPerSecond: 10 } }
+    });
     // Auth anónima
-    try {
-      const auth = window.firebase.auth();
-      if (!auth.currentUser) await auth.signInAnonymously();
-    } catch (authErr) {
-      console.warn("Anonymous auth failed:", authErr?.message);
-    }
-    firebaseReady = true;
-    notifySync({ mode: "cloud", hospitalId, firebaseReady: true });
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error) console.warn("Anonymous auth error:", error.message);
+    supabaseReady = true;
+    notifySync({ hospitalId, supabaseReady: true });
     return { ok: true };
   } catch (err) {
-    firebaseReady = false;
-    console.error("Firebase init error:", err);
-    return { ok: false, error: err?.message || "Error al inicializar Firebase." };
+    supabaseReady = false;
+    console.error("Supabase init error:", err);
+    return { ok: false, error: err?.message || "Error al inicializar Supabase." };
   }
 }
 
 // ---------- Rutas por hospital ----------
-function dbPath(collection) {
-  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL) || "default";
-  return `hospitals/${hid}/${collection}`;
+function tableName(collection) {
+  // Mapear colecciones a tablas
+  const map = { equipos: "equipos", evaluaciones: "evaluaciones", anexos: "anexos" };
+  return map[collection] || collection;
 }
 
 // ---------- Push / Pull ----------
 export async function pushToCloud(collection, data) {
-  if (!firebaseReady || !firebaseDb) return { ok: false, error: "Firebase no inicializado." };
+  if (!supabaseReady || !supabase) return { ok: false, error: "Supabase no inicializado." };
+  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
+  if (!hid) return { ok: false, error: "No hay hospital seleccionado." };
   try {
-    await firebaseDb.ref(dbPath(collection)).set(data);
+    const table = tableName(collection);
+    // Upsert: borrar datos anteriores del hospital y insertar nuevos
+    // Para simplificar, usamos delete + insert
+    await supabase.from(table).delete().eq("hospital_id", hid);
+    if (Array.isArray(data) && data.length > 0) {
+      const rows = data.map(item => ({ ...item, hospital_id: hid }));
+      const { error } = await supabase.from(table).insert(rows);
+      if (error) throw error;
+    } else if (data && typeof data === "object" && !Array.isArray(data)) {
+      const { error } = await supabase.from(table).insert({ ...data, hospital_id: hid });
+      if (error) throw error;
+    }
     return { ok: true };
   } catch (err) {
     console.error("pushToCloud error:", err);
@@ -168,10 +149,14 @@ export async function pushToCloud(collection, data) {
 }
 
 export async function pullFromCloud(collection) {
-  if (!firebaseReady || !firebaseDb) return { ok: false, error: "Firebase no inicializado.", data: null };
+  if (!supabaseReady || !supabase) return { ok: false, error: "Supabase no inicializado.", data: null };
+  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
+  if (!hid) return { ok: false, error: "No hay hospital seleccionado.", data: null };
   try {
-    const snap = await firebaseDb.ref(dbPath(collection)).get();
-    return { ok: true, data: snap.val() };
+    const table = tableName(collection);
+    const { data, error } = await supabase.from(table).select("*").eq("hospital_id", hid);
+    if (error) throw error;
+    return { ok: true, data: data || [] };
   } catch (err) {
     console.error("pullFromCloud error:", err);
     return { ok: false, error: err?.message, data: null };
@@ -179,62 +164,87 @@ export async function pullFromCloud(collection) {
 }
 
 export function listenCloud(collection, callback) {
-  if (!firebaseReady || !firebaseDb) return () => {};
-  const ref = firebaseDb.ref(dbPath(collection));
-  const handler = (snap) => callback(snap.val());
-  ref.on("value", handler);
-  return () => ref.off("value", handler);
+  if (!supabaseReady || !supabase) return () => {};
+  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
+  if (!hid) return () => {};
+  const table = tableName(collection);
+  const channel = supabase
+    .channel(`${table}_${hid}`)
+    .on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
+      // Solo procesar cambios del mismo hospital
+      const row = payload.new || payload.old;
+      if (row && row.hospital_id === hid) {
+        // Re-pull all data for simplicity
+        pullFromCloud(collection).then(res => {
+          if (res.ok) callback(res.data);
+        });
+      }
+    })
+    .subscribe();
+  realtimeChannels.push(channel);
+  return () => {
+    try { supabase.removeChannel(channel); } catch (_) {}
+  };
 }
 
 // ---------- Sincronización completa ----------
 export async function sincronizarTodo() {
-  if (!firebaseReady || !firebaseDb) return { ok: false, error: "Firebase no inicializado." };
   const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
   if (!hid) return { ok: false, error: "No hay hospital seleccionado." };
   hospitalId = hid;
 
+  if (!supabaseReady) {
+    const cfg = getSyncConfig();
+    await initSupabase(cfg.supabaseConfig);
+  }
+  if (!supabaseReady) return { ok: false, error: "Supabase no inicializado." };
+
   try {
     const equiposRes = await pullFromCloud("equipos");
     if (equiposRes.ok && Array.isArray(equiposRes.data)) {
-      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
+      // Strip hospital_id before storing locally
+      const equipos = equiposRes.data.map(({ hospital_id, ...rest }) => rest);
+      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
       if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
         try { window.invalidarCacheEquipos(); } catch (_) {}
       }
     }
     const evalsRes = await pullFromCloud("evaluaciones");
     if (evalsRes.ok && Array.isArray(evalsRes.data)) {
-      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evalsRes.data));
+      const evals = evalsRes.data.map(({ hospital_id, ...rest }) => rest);
+      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evals));
     }
     const anexosRes = await pullFromCloud("anexos");
-    if (anexosRes.ok && anexosRes.data) {
-      localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosRes.data));
+    if (anexosRes.ok && Array.isArray(anexosRes.data)) {
+      const anexos = anexosRes.data.map(({ hospital_id, ...rest }) => rest);
+      // Reconstruct anexos object
+      const anexosObj = {};
+      anexos.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
+      if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
     }
 
     // Tiempo real: escuchar cambios remotos
-    realtimeUnsubs.forEach(u => { try { u(); } catch (_) {} });
-    realtimeUnsubs = [];
+    realtimeChannels.forEach(ch => { try { supabase.removeChannel(ch); } catch (_) {} });
+    realtimeChannels = [];
     const unsubEquipos = listenCloud("equipos", (data) => {
       if (Array.isArray(data)) {
-        localStorage.setItem("biomed_reb_equipos", JSON.stringify(data));
+        const equipos = data.map(({ hospital_id, ...rest }) => rest);
+        localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
         if (typeof window !== "undefined" && typeof window.cargarInventario === "function") {
           try { window.cargarInventario({ soloTabla: true }); } catch (_) {}
         }
-        notifySync({ mode: "cloud", hospitalId, firebaseReady: true, remoteUpdate: true });
+        notifySync({ hospitalId, supabaseReady: true, remoteUpdate: true });
       }
     });
     const unsubEvals = listenCloud("evaluaciones", (data) => {
       if (Array.isArray(data)) {
-        localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data));
+        const evals = data.map(({ hospital_id, ...rest }) => rest);
+        localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evals));
       }
     });
-    const unsubAnexos = listenCloud("anexos", (data) => {
-      if (data && typeof data === "object") {
-        localStorage.setItem("biomed_reb_anexos", JSON.stringify(data));
-      }
-    });
-    realtimeUnsubs.push(unsubEquipos, unsubEvals, unsubAnexos);
+    realtimeChannels.push(unsubEquipos, unsubEvals);
 
-    notifySync({ mode: "cloud", hospitalId, firebaseReady: true, synced: true });
+    notifySync({ hospitalId, supabaseReady: true, synced: true });
     return { ok: true };
   } catch (err) {
     console.error("sincronizarTodo error:", err);
@@ -245,30 +255,30 @@ export async function sincronizarTodo() {
 // ---------- Auto-conexión ----------
 export async function autoConnectPeer() {
   const cfg = getSyncConfig();
-  if (cfg.firebaseConfig) {
-    await initFirebase(cfg.firebaseConfig);
+  if (cfg.supabaseConfig) {
+    await initSupabase(cfg.supabaseConfig);
   }
-  if (firebaseReady && cfg.hospitalId) {
+  if (supabaseReady && cfg.hospitalId) {
     hospitalId = cfg.hospitalId;
     await sincronizarTodo();
   }
-  return { ok: true, hospitalId, firebaseReady };
+  return { ok: true, hospitalId, supabaseReady };
 }
 
 // ---------- Inicialización ----------
 export async function initSync() {
   const cfg = getSyncConfig();
   hospitalId = cfg.hospitalId;
-  if (cfg.firebaseConfig) {
-    await initFirebase(cfg.firebaseConfig);
+  if (cfg.supabaseConfig) {
+    await initSupabase(cfg.supabaseConfig);
   }
-  if (hospitalId && firebaseReady) {
+  if (hospitalId && supabaseReady) {
     await sincronizarTodo();
   }
-  notifySync({ mode: "cloud", hospitalId, firebaseReady, isLeader: false });
-  return { ok: true, mode: "cloud", hospitalId, firebaseReady };
+  notifySync({ hospitalId, supabaseReady });
+  return { ok: true, hospitalId, supabaseReady };
 }
 
 export function getSyncStatus() {
-  return { mode: "cloud", hospitalId, firebaseReady, isLeader: false, peers: [] };
+  return { mode: "cloud", hospitalId, supabaseReady, isLeader: false, peers: [] };
 }

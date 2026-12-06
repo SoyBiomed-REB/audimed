@@ -205,9 +205,9 @@
       <div class="control-admin-banner" style="margin-top: 18px;">
         <div>
           <span class="page-eyebrow">Sincronizacion en tiempo real</span>
-          <h2 class="page-title" style="font-size: 18px;">Configuracion de sincronizacion</h2>
+          <h2 class="page-title" style="font-size: 18px;">Configuracion de sincronizacion (Supabase)</h2>
           <p class="page-subtitle">
-            Modo LAN (computadora maestra) + Firebase (nube). Mantener localStorage como cache local.
+            Sincronizacion en la nube con Supabase. Mantener localStorage como cache local.
           </p>
         </div>
       </div>
@@ -226,14 +226,14 @@
         </div>
       </div>
       <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; margin-bottom: 18px;">
-        <label style="font-weight: 600; font-size: 13px;">Configuracion Firebase (JSON)</label>
-        <textarea id="sync-firebase-config" rows="4" style="width: 100%; margin-top: 6px; font-family: monospace; font-size: 11px;" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"...","projectId":"..."}'></textarea>
+        <label style="font-weight: 600; font-size: 13px;">Configuracion Supabase</label>
+        <input type="text" id="sync-supabase-url" placeholder="URL: https://xxx.supabase.co" style="width: 100%; margin-top: 6px; padding: 6px;" value="https://isvyrbhfdfeonxfsqrvn.supabase.co">
+        <input type="text" id="sync-supabase-key" placeholder="Publishable key: sb_publishable_..." style="width: 100%; margin-top: 6px; padding: 6px;" value="sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6">
       </div>
       <div style="display: flex; gap: 8px; margin-bottom: 18px;">
         <button type="button" class="btn btn-primary" id="btn-sync-guardar">Guardar configuracion</button>
-        <button type="button" class="btn btn-sm" id="btn-sync-activar-firebase">Activar Firebase</button>
-        <button type="button" class="btn btn-sm" id="btn-sync-desactivar-firebase">Desactivar Firebase</button>
-        <button type="button" class="btn btn-sm" id="btn-sync-convertir-maestro">Convertir en maestro (LAN)</button>
+        <button type="button" class="btn btn-sm" id="btn-sync-activar">Activar Supabase</button>
+        <button type="button" class="btn btn-sm" id="btn-sync-desactivar">Desactivar</button>
       </div>
       <div id="sync-status" style="font-size: 12px; color: #64748b; padding: 8px; background: #f8fafc; border-radius: 6px;">Estado: sin configurar</div>
 

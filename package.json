@@ -17,6 +17,7 @@
     "serve:lan:port": "node server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "fflate": "^0.8.3",
     "jspdf": "^2.5.2",
     "jspdf-autotable": "^3.8.4",

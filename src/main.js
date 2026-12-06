@@ -8287,19 +8287,18 @@ window.cargarInventario = cargarInventario;
 
 
 // ==========================================================================
-// SINCRONIZACION EN TIEMPO REAL (LAN + FIREBASE)
+// ==========================================================================
+// SINCRONIZACION EN TIEMPO REAL (SUPABASE)
 // ==========================================================================
 import("./sync.js").then((sync) => {
   async function refrescarEstadoSync() {
     const st = sync.getSyncStatus();
     const el = document.getElementById("sync-status");
     if (el) {
-      const fbStatus = st.firebaseReady ? "conectado" : "desconectado";
-      const leaderStatus = st.isLeader ? " (MAESTRO LAN)" : "";
-      el.textContent = `Estado: modo=${st.mode} | hospital=${st.hospitalId || "-"} | firebase=${fbStatus}${leaderStatus}`;
-      el.style.color = st.firebaseReady ? "#15803d" : "#b45309";
+      const sbStatus = st.supabaseReady ? "conectado" : "desconectado";
+      el.textContent = `Estado: hospital=${st.hospitalId || "-"} | supabase=${sbStatus}`;
+      el.style.color = st.supabaseReady ? "#15803d" : "#b45309";
     }
-    // Renderizar lista de hospitales
     const listaEl = document.getElementById("sync-hospitales-lista");
     if (listaEl) {
       const hospitales = sync.getHospitales ? sync.getHospitales() : [];
@@ -8340,12 +8339,6 @@ import("./sync.js").then((sync) => {
         });
       });
     }
-    // Populate Firebase config textarea
-    const fbTa = document.getElementById("sync-firebase-config");
-    if (fbTa && !fbTa.value.trim()) {
-      const cfg = sync.getSyncConfig().firebaseConfig;
-      if (cfg) fbTa.value = JSON.stringify(cfg, null, 2);
-    }
     const hidEl = document.getElementById("sync-hospital-id");
     if (hidEl) hidEl.value = st.hospitalId || "";
   }
@@ -8353,42 +8346,36 @@ import("./sync.js").then((sync) => {
   document.getElementById("btn-sync-guardar")?.addEventListener("click", async () => {
     const pass = document.getElementById("sync-nuevo-hospital-pass")?.value || "";
     const hid = document.getElementById("sync-hospital-id")?.value || "";
-    const fbRaw = document.getElementById("sync-firebase-config")?.value?.trim() || "";
-    let fbConfig = null;
-    if (fbRaw) { try { fbConfig = JSON.parse(fbRaw); } catch (_) { mostrarToast("JSON de Firebase invalido.", "error"); return; } }
-    await sync.setSyncConfig({ hospitalId: hid || undefined, password: pass || undefined, firebaseConfig: fbConfig });
-    if (fbConfig) await sync.initFirebase(fbConfig);
+    const url = document.getElementById("sync-supabase-url")?.value?.trim() || "";
+    const key = document.getElementById("sync-supabase-key")?.value?.trim() || "";
+    const sbConfig = url && key ? { url, anonKey: key } : null;
+    await sync.setSyncConfig({ hospitalId: hid || undefined, password: pass || undefined, supabaseConfig: sbConfig });
+    if (sbConfig) await sync.initSupabase(sbConfig);
     await sync.sincronizarTodo();
     refrescarEstadoSync();
-    mostrarToast("Configuracion de sincronizacion guardada.", "success");
+    mostrarToast("Configuracion guardada.", "success");
   });
 
-  document.getElementById("btn-sync-activar-firebase")?.addEventListener("click", async () => {
-    const fbRaw = document.getElementById("sync-firebase-config")?.value?.trim() || "";
-    if (!fbRaw) { mostrarToast("Ingrese la configuracion de Firebase.", "warning"); return; }
-    let fbConfig;
-    try { fbConfig = JSON.parse(fbRaw); } catch (_) { mostrarToast("JSON invalido.", "error"); return; }
-    const res = await sync.initFirebase(fbConfig);
+  document.getElementById("btn-sync-activar")?.addEventListener("click", async () => {
+    const url = document.getElementById("sync-supabase-url")?.value?.trim() || "";
+    const key = document.getElementById("sync-supabase-key")?.value?.trim() || "";
+    if (!url || !key) { mostrarToast("Ingrese URL y key de Supabase.", "warning"); return; }
+    const sbConfig = { url, anonKey: key };
+    const res = await sync.initSupabase(sbConfig);
     if (res.ok) {
-      await sync.setSyncConfig({ firebaseConfig: fbConfig });
+      await sync.setSyncConfig({ supabaseConfig: sbConfig });
       await sync.sincronizarTodo();
-      mostrarToast("Firebase activado.", "success");
+      mostrarToast("Supabase activado.", "success");
     } else {
-      mostrarToast(res.error || "Error al activar Firebase.", "error");
+      mostrarToast(res.error || "Error al activar Supabase.", "error");
     }
     refrescarEstadoSync();
   });
 
-  document.getElementById("btn-sync-desactivar-firebase")?.addEventListener("click", async () => {
+  document.getElementById("btn-sync-desactivar")?.addEventListener("click", async () => {
     await sync.setSyncConfig({});
     refrescarEstadoSync();
-    mostrarToast("Firebase desactivado. Modo offline.", "success");
-  });
-
-  document.getElementById("btn-sync-convertir-maestro")?.addEventListener("click", () => {
-    const id = sync.claimLeadership();
-    refrescarEstadoSync();
-    mostrarToast("Esta computadora es ahora la maestra (LAN): " + id, "success");
+    mostrarToast("Sincronizacion desactivada.", "success");
   });
 
   document.getElementById("btn-sync-agregar-hospital")?.addEventListener("click", async () => {
@@ -8465,7 +8452,6 @@ import("./sync.js").then((sync) => {
     mostrarToast("Desconectado del servidor LAN.", "success");
   });
 
-  // Auto-conectar al servidor LAN guardado
   (async () => {
     const url = localStorage.getItem("audimed_lan_server_url");
     if (url) {
@@ -8493,6 +8479,7 @@ import("./sync.js").then((sync) => {
   // Auto-init on load
   sync.initSync().then(() => refrescarEstadoSync()).catch(() => refrescarEstadoSync());
 }).catch(err => console.error("Sync module error:", err));
+
 
 
 
