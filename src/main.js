@@ -8351,13 +8351,12 @@ import("./sync.js").then((sync) => {
   }
 
   document.getElementById("btn-sync-guardar")?.addEventListener("click", async () => {
-    const mode = "hybrid";
-    const pass = document.getElementById("sync-nuevo-hospital-pass")?.value || document.getElementById("sync-hospital-pass")?.value || "";
+    const pass = document.getElementById("sync-nuevo-hospital-pass")?.value || "";
     const hid = document.getElementById("sync-hospital-id")?.value || "";
     const fbRaw = document.getElementById("sync-firebase-config")?.value?.trim() || "";
     let fbConfig = null;
     if (fbRaw) { try { fbConfig = JSON.parse(fbRaw); } catch (_) { mostrarToast("JSON de Firebase invalido.", "error"); return; } }
-    await sync.setSyncConfig({ mode, hospitalId: hid || undefined, password: pass || undefined, firebaseConfig: fbConfig });
+    await sync.setSyncConfig({ hospitalId: hid || undefined, password: pass || undefined, firebaseConfig: fbConfig });
     if (fbConfig) await sync.initFirebase(fbConfig);
     await sync.sincronizarTodo();
     refrescarEstadoSync();
@@ -8371,7 +8370,7 @@ import("./sync.js").then((sync) => {
     try { fbConfig = JSON.parse(fbRaw); } catch (_) { mostrarToast("JSON invalido.", "error"); return; }
     const res = await sync.initFirebase(fbConfig);
     if (res.ok) {
-      await sync.setSyncConfig({ mode: "hybrid", firebaseConfig: fbConfig });
+      await sync.setSyncConfig({ firebaseConfig: fbConfig });
       await sync.sincronizarTodo();
       mostrarToast("Firebase activado.", "success");
     } else {
@@ -8381,7 +8380,7 @@ import("./sync.js").then((sync) => {
   });
 
   document.getElementById("btn-sync-desactivar-firebase")?.addEventListener("click", async () => {
-    await sync.setSyncConfig({ mode: "offline" });
+    await sync.setSyncConfig({});
     refrescarEstadoSync();
     mostrarToast("Firebase desactivado. Modo offline.", "success");
   });

@@ -212,11 +212,7 @@
         </div>
       </div>
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
-        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
-          <label style="font-weight: 600; font-size: 13px;">Modo de sincronizacion</label>
-          <p style="font-size: 12px; color: #15803d; margin: 6px 0 0 0; font-weight: 600;">Hibrido (LAN + Firebase) - siempre activo</p>
-          <input type="hidden" id="sync-modo" value="hybrid">
-        </div>
+
         <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
           <label style="font-weight: 600; font-size: 13px;">Hospitales</label>
           <div id="sync-hospitales-lista" style="margin-top: 8px; max-height: 120px; overflow-y: auto;"></div>
@@ -241,23 +237,10 @@
       </div>
       <div id="sync-status" style="font-size: 12px; color: #64748b; padding: 8px; background: #f8fafc; border-radius: 6px;">Estado: sin configurar</div>
 
-      <!-- CONEXION LAN -->
-      <div class="control-admin-banner" style="margin-top: 18px;">
-        <div>
-          <span class="page-eyebrow">Conexion LAN (servidor local)</span>
-          <h2 class="page-title" style="font-size: 18px;">Conectar a servidor en la red</h2>
-          <p class="page-subtitle">
-            Si una computadora de la red ejecuta el servidor LAN (node server.js), ingresa su IP para conectarte.
-          </p>
-        </div>
+      <!-- Nota: sincronizacion via Firebase (nube) -->
+      <div style="margin-top: 12px; padding: 8px; background: #f0f9ff; border-radius: 6px; font-size: 12px; color: #1e40af;">
+        <strong>Nota:</strong> La sincronizacion se realiza via Firebase (nube). Todas las computadoras deben tener la misma contrasena de hospital para compartir datos. El modo LAN (servidor local) esta disponible ejecutando <code>node server.js</code> en la PC maestra.
       </div>
-      <div style="display: flex; gap: 8px; margin-bottom: 18px; align-items: center;">
-        <input type="text" id="lan-server-ip" placeholder="Ej: 192.168.26.4:3000" style="flex: 1; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px;">
-        <button type="button" class="btn btn-sm" id="btn-lan-generar-ip">Generar IP</button>
-        <button type="button" class="btn btn-primary" id="btn-lan-conectar">Conectar</button>
-        <button type="button" class="btn btn-sm" id="btn-lan-desconectar">Desconectar</button>
-      </div>
-      <div id="lan-status" style="font-size: 12px; color: #64748b; padding: 8px; background: #f8fafc; border-radius: 6px;">LAN: desconectado</div>
 
       <!-- KPIS DEL PANEL DE CONTROL -->
       <div class="control-kpi-grid">
