@@ -8296,7 +8296,10 @@ import("./sync.js").then((sync) => {
     const st = sync.getSyncStatus();
     const el = document.getElementById("sync-status");
     if (el) {
-      el.textContent = `Estado: modo=${st.mode} | hospital=${st.hospitalId || "-"} | firebase=${st.firebaseReady ? "conectado" : "desconectado"} | ${st.isLeader ? "MAESTRO" : "peer"}`;
+      const fbStatus = st.firebaseReady ? "conectado" : "desconectado";
+      const leaderStatus = st.isLeader ? " (MAESTRO LAN)" : "";
+      el.textContent = `Estado: modo=${st.mode} | hospital=${st.hospitalId || "-"} | firebase=${fbStatus}${leaderStatus} | peers=${st.peers?.length || 0}`;
+      el.style.color = st.firebaseReady ? "#15803d" : "#b45309";
     }
     const fbTa = document.getElementById("sync-firebase-config");
     if (fbTa && !fbTa.value.trim()) {

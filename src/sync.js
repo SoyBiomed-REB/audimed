@@ -319,6 +319,14 @@ export async function initSync() {
   }
   await sincronizarTodo();
   notifySync({ mode: syncMode, hospitalId, firebaseReady, leaderId, isLeader: !!leaderId });
+  // Auto-activar Firebase si hay config y modo cloud/hybrid
+  if ((syncMode === "cloud" || syncMode === "hybrid") && !firebaseReady) {
+    const cfg = getSyncConfig();
+    if (cfg.firebaseConfig) {
+      const res = await initFirebase(cfg.firebaseConfig);
+      if (res.ok) await sincronizarTodo();
+    }
+  }
   return { ok: true, mode: syncMode, hospitalId, firebaseReady };
 }
 
