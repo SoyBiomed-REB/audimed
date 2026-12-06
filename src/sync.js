@@ -66,13 +66,17 @@ export async function setSyncConfig({ mode, hospitalId: hid, password, firebaseC
     syncMode = mode;
     localStorage.setItem(SYNC_KEY_MODE, mode);
   }
-  if (hid) {
-    hospitalId = hid;
-    localStorage.setItem(SYNC_KEY_HOSPITAL, hid);
-  }
   if (password) {
     const h = await hashPassword(password);
     localStorage.setItem(SYNC_KEY_HOSPITAL_PASS, h);
+    // Derivar hospitalId de la contraseña si no se proporcionó uno explícito
+    if (!hid) {
+      hid = "hospital-" + h.slice(0, 12);
+    }
+  }
+  if (hid) {
+    hospitalId = hid;
+    localStorage.setItem(SYNC_KEY_HOSPITAL, hid);
   }
   if (firebaseConfig) {
     localStorage.setItem(SYNC_KEY_FIREBASE, JSON.stringify(firebaseConfig));
@@ -183,6 +187,7 @@ export function startLanDiscovery() {
     const msg = ev.data || {};
     if (msg.type === "heartbeat" && msg.leaderId) {
       lanLeader = msg.leaderId;
+      if (msg.hospitalId) window.__audimed_lan_hospital = msg.hospitalId;
     }
     if (msg.type === "whoisleader") {
       if (leaderId) {
@@ -195,6 +200,7 @@ export function startLanDiscovery() {
     lanHeartbeat = setInterval(() => {
       ch.postMessage({ type: "heartbeat", leaderId, hospitalId });
     }, 5000);
+    ch.postMessage({ type: "heartbeat", leaderId, hospitalId });
   }
   // Consultar líder
   ch.postMessage({ type: "whoisleader" });
@@ -218,13 +224,15 @@ export function releaseLeadership() {
 
 // ---------- Auto-conexión de peers ----------
 export async function autoConnectPeer() {
-  // 1. Intentar descubrir hospitalId vía LAN
+  // 1. Intentar descubrir hospitalId vía LAN (sin contraseña)
   const ch = startLanDiscovery();
-  await new Promise(r => setTimeout(r, 2000));
+  await new Promise(r => setTimeout(r, 3000));
   if (lanLeader && !hospitalId) {
-    // Pedir hospitalId al líder (simplificado: se asume que el líder
-    // comparte su hospitalId vía heartbeat, ya incluido arriba).
-    // En esta versión, el peer debe configurar manualmente o usar Firebase.
+    // Buscar hospitalId en heartbeats recibidos (almacenado en lanLeaderHospital)
+    if (window.__audimed_lan_hospital) {
+      hospitalId = window.__audimed_lan_hospital;
+      localStorage.setItem(SYNC_KEY_HOSPITAL, hospitalId);
+    }
   }
   // 2. Si Firebase está habilitado, sincronizar desde la nube
   const cfg = getSyncConfig();
@@ -232,9 +240,13 @@ export async function autoConnectPeer() {
     if (cfg.firebaseConfig) {
       await initFirebase(cfg.firebaseConfig);
     }
-    if (firebaseReady && cfg.hospitalId) {
-      hospitalId = cfg.hospitalId;
-      notifySync({ mode: syncMode, hospitalId, firebaseReady: true });
+    if (firebaseReady) {
+      // Si hay hospitalId de LAN, usarlo; si no, usar el de config
+      if (!hospitalId && cfg.hospitalId) hospitalId = cfg.hospitalId;
+      if (hospitalId) {
+        localStorage.setItem(SYNC_KEY_HOSPITAL, hospitalId);
+        notifySync({ mode: syncMode, hospitalId, firebaseReady: true });
+      }
     }
   }
   return { ok: true, hospitalId, firebaseReady };
@@ -251,6 +263,9 @@ export async function sincronizarTodo() {
     const equiposRes = await pullFromCloud("equipos");
     if (equiposRes.ok && Array.isArray(equiposRes.data)) {
       localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
+      if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
+        try { window.invalidarCacheEquipos(); } catch (_) {}
+      }
     }
     const evalsRes = await pullFromCloud("evaluaciones");
     if (evalsRes.ok && Array.isArray(evalsRes.data)) {
@@ -261,6 +276,29 @@ export async function sincronizarTodo() {
       localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosRes.data));
     }
     notifySync({ mode: syncMode, hospitalId, firebaseReady: true, synced: true });
+
+    // Tiempo real: escuchar cambios remotos
+    if (!window.__audimed_listeners) window.__audimed_listeners = [];
+    const unsubEquipos = listenCloud("equipos", (data) => {
+      if (Array.isArray(data)) {
+        localStorage.setItem("biomed_reb_equipos", JSON.stringify(data));
+        if (typeof window !== "undefined" && typeof window.cargarInventario === "function") {
+          try { window.cargarInventario({ soloTabla: true }); } catch (_) {}
+        }
+        notifySync({ mode: syncMode, hospitalId, firebaseReady: true, remoteUpdate: true });
+      }
+    });
+    const unsubEvals = listenCloud("evaluaciones", (data) => {
+      if (Array.isArray(data)) {
+        localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data));
+      }
+    });
+    const unsubAnexos = listenCloud("anexos", (data) => {
+      if (data && typeof data === "object") {
+        localStorage.setItem("biomed_reb_anexos", JSON.stringify(data));
+      }
+    });
+    window.__audimed_listeners.push(unsubEquipos, unsubEvals, unsubAnexos);
   }
   return { ok: true };
 }
