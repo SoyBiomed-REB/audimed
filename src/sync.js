@@ -102,14 +102,14 @@ export async function pullFromCloud(collection) {
 export function listenCloud(collection, callback) {
   if (!supabaseReady || !supabase) return () => {};
   const table = tableName(collection);
-  const channel = supabase
-    .channel(`${table}_changes`)
-    .on("postgres_changes", { event: "*", schema: "public", table }, () => {
-      pullFromCloud(collection).then(res => {
-        if (res.ok) callback(res.data);
-      });
-    })
-    .subscribe();
+  const channelName = `${table}_changes_${Date.now()}`;
+  const channel = supabase.channel(channelName);
+  channel.on("postgres_changes", { event: "*", schema: "public", table }, () => {
+    pullFromCloud(collection).then(res => {
+      if (res.ok) callback(res.data);
+    });
+  });
+  channel.subscribe();
   return () => {
     try { supabase.removeChannel(channel); } catch (_) {}
   };
