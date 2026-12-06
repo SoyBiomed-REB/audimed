@@ -91,6 +91,8 @@ function tieneBackendStorageApi() {
   if (window.__TAURI_INTERNALS__ || window.__TAURI__) return false;
   const { protocol, hostname } = window.location;
   if (hostname === "tauri.localhost" || protocol === "tauri:" || protocol === "file:") return false;
+  // GitHub Pages y otros hostings estáticos no tienen backend /api/storage
+  if (hostname.includes("github.io") || hostname.includes("github.com") || hostname.includes("pages.dev") || hostname.includes("vercel.app") || hostname.includes("netlify.app")) return false;
   return protocol === "http:" || protocol === "https:";
 }
 
