@@ -110,6 +110,16 @@ export async function initFirebase(config) {
         s.onerror = reject;
         document.head.appendChild(s);
       });
+      // Auth SDK (para autenticación anónima)
+      if (!window.firebase?.auth) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js";
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
     }
     if (window.firebase && !window.firebase.apps?.length) {
       firebaseApp = window.firebase.initializeApp(config);
@@ -119,9 +129,11 @@ export async function initFirebase(config) {
     firebaseDb = window.firebase.database();
     // Autenticación anónima (permite que las reglas auth != null funcionen)
     try {
-      const auth = window.firebase.auth();
-      if (!auth.currentUser) {
-        await auth.signInAnonymously();
+      if (window.firebase.auth) {
+        const auth = window.firebase.auth();
+        if (!auth.currentUser) {
+          await auth.signInAnonymously();
+        }
       }
     } catch (authErr) {
       console.warn("Anonymous auth failed:", authErr?.message);
