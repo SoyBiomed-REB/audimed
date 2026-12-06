@@ -214,17 +214,19 @@
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
         <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
           <label style="font-weight: 600; font-size: 13px;">Modo de sincronizacion</label>
-          <select id="sync-modo" style="width: 100%; margin-top: 6px; padding: 6px;">
-            <option value="offline">Offline (solo esta computadora)</option>
-            <option value="lan">LAN (maestra local)</option>
-            <option value="cloud">Nube (Firebase)</option>
-            <option value="hybrid">Hibrido (LAN + Firebase)</option>
-          </select>
+          <p style="font-size: 12px; color: #15803d; margin: 6px 0 0 0; font-weight: 600;">Hibrido (LAN + Firebase) - siempre activo</p>
+          <input type="hidden" id="sync-modo" value="hybrid">
         </div>
         <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
-          <label style="font-weight: 600; font-size: 13px;">Hospital (maestro)</label>
-          <input type="password" id="sync-hospital-pass" placeholder="Contrasena del hospital" style="width: 100%; margin-top: 6px; padding: 6px;">
-          <input type="text" id="sync-hospital-id" placeholder="ID del hospital (auto)" style="width: 100%; margin-top: 6px; padding: 6px;" readonly>
+          <label style="font-weight: 600; font-size: 13px;">Hospitales</label>
+          <div id="sync-hospitales-lista" style="margin-top: 8px; max-height: 120px; overflow-y: auto;"></div>
+          <div style="display: flex; gap: 6px; margin-top: 8px;">
+            <input type="text" id="sync-nuevo-hospital-nombre" placeholder="Nombre del hospital" style="flex: 1; padding: 6px;">
+            <input type="password" id="sync-nuevo-hospital-pass" placeholder="Contrasena" style="flex: 1; padding: 6px;">
+            <button type="button" class="btn btn-sm" id="btn-sync-agregar-hospital">Agregar</button>
+          </div>
+          <input type="hidden" id="sync-hospital-id" value="">
+          <input type="hidden" id="sync-hospital-pass" value="">
         </div>
       </div>
       <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; margin-bottom: 18px;">
@@ -251,6 +253,7 @@
       </div>
       <div style="display: flex; gap: 8px; margin-bottom: 18px; align-items: center;">
         <input type="text" id="lan-server-ip" placeholder="Ej: 192.168.26.4:3000" style="flex: 1; padding: 8px; border: 1px solid #e2e8f0; border-radius: 6px;">
+        <button type="button" class="btn btn-sm" id="btn-lan-generar-ip">Generar IP</button>
         <button type="button" class="btn btn-primary" id="btn-lan-conectar">Conectar</button>
         <button type="button" class="btn btn-sm" id="btn-lan-desconectar">Desconectar</button>
       </div>

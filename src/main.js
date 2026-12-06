@@ -8290,31 +8290,69 @@ window.cargarInventario = cargarInventario;
 // SINCRONIZACION EN TIEMPO REAL (LAN + FIREBASE)
 // ==========================================================================
 import("./sync.js").then((sync) => {
-  const { initSync, setSyncConfig, initFirebase, getSyncStatus, claimLeadership, releaseLeadership, sincronizarTodo } = sync;
-
   async function refrescarEstadoSync() {
     const st = sync.getSyncStatus();
     const el = document.getElementById("sync-status");
     if (el) {
       const fbStatus = st.firebaseReady ? "conectado" : "desconectado";
       const leaderStatus = st.isLeader ? " (MAESTRO LAN)" : "";
-      el.textContent = `Estado: modo=${st.mode} | hospital=${st.hospitalId || "-"} | firebase=${fbStatus}${leaderStatus} | peers=${st.peers?.length || 0}`;
+      el.textContent = `Estado: modo=${st.mode} | hospital=${st.hospitalId || "-"} | firebase=${fbStatus}${leaderStatus}`;
       el.style.color = st.firebaseReady ? "#15803d" : "#b45309";
     }
+    // Renderizar lista de hospitales
+    const listaEl = document.getElementById("sync-hospitales-lista");
+    if (listaEl) {
+      const hospitales = sync.getHospitales ? sync.getHospitales() : [];
+      const actual = st.hospitalId;
+      listaEl.innerHTML = hospitales.length
+        ? hospitales.map(h => `
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 4px; margin-bottom: 4px; background: ${h.id === actual ? '#ecfdf5' : '#fff'};">
+              <span style="font-size: 12px; font-weight: ${h.id === actual ? '700' : '400'}; color: ${h.id === actual ? '#065f46' : '#334155'};">
+                ${h.id === actual ? '✓ ' : ''}${h.nombre}
+              </span>
+              <button type="button" class="btn btn-sm" data-hosp-id="${h.id}" style="font-size: 10px; padding: 2px 8px;">Seleccionar</button>
+            </div>
+          `).join("")
+        : '<p style="font-size: 11px; color: #94a3b8; margin: 0;">Sin hospitales. Agregue uno abajo.</p>';
+      listaEl.querySelectorAll("button[data-hosp-id]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.hospId;
+          const nombre = hospitales.find(h => h.id === id)?.nombre || id;
+          const confirmar = await mostrarModalConfirmacion({
+            tipo: "advertencia",
+            titulo: "Cambiar de hospital",
+            subtitulo: "Sincronizacion",
+            mensaje: `Seguro? Todos los datos se cambiaran al del hospital seleccionado (${nombre}). Los datos que tenias se quedaran en el hospital anterior.`,
+            textoConfirmar: "Si, cambiar",
+            textoCancelar: "Cancelar"
+          });
+          if (!confirmar) return;
+          const pass = prompt("Contrasena del hospital:");
+          if (pass === null) return;
+          const res = await sync.seleccionarHospital(id, pass);
+          if (res.ok) {
+            mostrarToast("Hospital cambiado a: " + nombre, "success");
+            if (typeof window.cargarInventario === "function") window.cargarInventario({ soloTabla: true });
+          } else {
+            mostrarToast(res.error || "Error al cambiar de hospital.", "error");
+          }
+          refrescarEstadoSync();
+        });
+      });
+    }
+    // Populate Firebase config textarea
     const fbTa = document.getElementById("sync-firebase-config");
     if (fbTa && !fbTa.value.trim()) {
       const cfg = sync.getSyncConfig().firebaseConfig;
       if (cfg) fbTa.value = JSON.stringify(cfg, null, 2);
     }
-    const modoSel = document.getElementById("sync-modo");
-    if (modoSel && !modoSel.dataset.userTouched) modoSel.value = st.mode;
     const hidEl = document.getElementById("sync-hospital-id");
     if (hidEl) hidEl.value = st.hospitalId || "";
   }
 
   document.getElementById("btn-sync-guardar")?.addEventListener("click", async () => {
-    const mode = document.getElementById("sync-modo")?.value || "offline";
-    const pass = document.getElementById("sync-hospital-pass")?.value || "";
+    const mode = "hybrid";
+    const pass = document.getElementById("sync-nuevo-hospital-pass")?.value || document.getElementById("sync-hospital-pass")?.value || "";
     const hid = document.getElementById("sync-hospital-id")?.value || "";
     const fbRaw = document.getElementById("sync-firebase-config")?.value?.trim() || "";
     let fbConfig = null;
@@ -8333,7 +8371,7 @@ import("./sync.js").then((sync) => {
     try { fbConfig = JSON.parse(fbRaw); } catch (_) { mostrarToast("JSON invalido.", "error"); return; }
     const res = await sync.initFirebase(fbConfig);
     if (res.ok) {
-      await sync.setSyncConfig({ mode: "cloud", firebaseConfig: fbConfig });
+      await sync.setSyncConfig({ mode: "hybrid", firebaseConfig: fbConfig });
       await sync.sincronizarTodo();
       mostrarToast("Firebase activado.", "success");
     } else {
@@ -8354,9 +8392,109 @@ import("./sync.js").then((sync) => {
     mostrarToast("Esta computadora es ahora la maestra (LAN): " + id, "success");
   });
 
+  document.getElementById("btn-sync-agregar-hospital")?.addEventListener("click", async () => {
+    const nombre = document.getElementById("sync-nuevo-hospital-nombre")?.value?.trim();
+    const pass = document.getElementById("sync-nuevo-hospital-pass")?.value?.trim();
+    if (!nombre || !pass) { mostrarToast("Ingrese nombre y contrasena del hospital.", "warning"); return; }
+    const res = await sync.agregarHospital(nombre, pass);
+    if (res.ok) {
+      mostrarToast("Hospital agregado: " + nombre, "success");
+      document.getElementById("sync-nuevo-hospital-nombre").value = "";
+      document.getElementById("sync-nuevo-hospital-pass").value = "";
+      refrescarEstadoSync();
+    } else {
+      mostrarToast(res.error || "Error al agregar hospital.", "error");
+    }
+  });
+
+  // Generar IP LAN
+  document.getElementById("btn-lan-generar-ip")?.addEventListener("click", async () => {
+    try {
+      const pc = new RTCPeerConnection({ iceServers: [] });
+      pc.createDataChannel("");
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await new Promise(resolve => {
+        pc.onicecandidate = (e) => { if (!e.candidate) resolve(); };
+        setTimeout(resolve, 2000);
+      });
+      const ipMatch = pc.localDescription.sdp.match(/c=IN IP4 ([\d.]+)/);
+      const ip = ipMatch ? ipMatch[1] : null;
+      pc.close();
+      if (ip && ip !== "0.0.0.0") {
+        const input = document.getElementById("lan-server-ip");
+        if (input) input.value = ip + ":3000";
+        mostrarToast("IP LAN detectada: " + ip, "success");
+      } else {
+        mostrarToast("No se pudo detectar la IP LAN. Ingrese manualmente.", "warning");
+      }
+    } catch (err) {
+      mostrarToast("Error al detectar IP: " + (err.message || ""), "error");
+    }
+  });
+
+  document.getElementById("btn-lan-conectar")?.addEventListener("click", async () => {
+    const ip = document.getElementById("lan-server-ip")?.value?.trim();
+    if (!ip) { mostrarToast("Ingrese la IP del servidor LAN.", "warning"); return; }
+    const url = ip.startsWith("http") ? ip : `http://${ip}`;
+    try {
+      const res = await fetch(`${url}/api/storage`, { method: "GET", cache: "no-store" });
+      if (!res.ok) throw new Error("Servidor no responde");
+      const data = await res.json();
+      localStorage.setItem("audimed_lan_server_url", url);
+      if (data && data.equipos) {
+        localStorage.setItem("biomed_reb_equipos", JSON.stringify(data.equipos));
+        if (typeof window.invalidarCacheEquipos === "function") window.invalidarCacheEquipos();
+      }
+      if (data.evaluaciones) localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data.evaluaciones));
+      if (data.anexos) localStorage.setItem("biomed_reb_anexos", JSON.stringify(data.anexos));
+      const st = document.getElementById("lan-status");
+      if (st) st.textContent = `LAN: conectado a ${url}`;
+      mostrarToast("Conectado al servidor LAN. Datos sincronizados.", "success");
+      if (typeof window.cargarInventario === "function") window.cargarInventario({ soloTabla: true });
+    } catch (err) {
+      const st = document.getElementById("lan-status");
+      if (st) st.textContent = `LAN: error de conexion (${err.message})`;
+      mostrarToast("No se pudo conectar al servidor LAN.", "error");
+    }
+  });
+
+  document.getElementById("btn-lan-desconectar")?.addEventListener("click", () => {
+    localStorage.removeItem("audimed_lan_server_url");
+    const st = document.getElementById("lan-status");
+    if (st) st.textContent = "LAN: desconectado";
+    mostrarToast("Desconectado del servidor LAN.", "success");
+  });
+
+  // Auto-conectar al servidor LAN guardado
+  (async () => {
+    const url = localStorage.getItem("audimed_lan_server_url");
+    if (url) {
+      try {
+        const res = await fetch(`${url}/api/storage`, { method: "GET", cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.equipos) {
+            localStorage.setItem("biomed_reb_equipos", JSON.stringify(data.equipos));
+            if (typeof window.invalidarCacheEquipos === "function") window.invalidarCacheEquipos();
+          }
+          if (data.evaluaciones) localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data.evaluaciones));
+          if (data.anexos) localStorage.setItem("biomed_reb_anexos", JSON.stringify(data.anexos));
+          const st = document.getElementById("lan-status");
+          if (st) st.textContent = `LAN: conectado a ${url}`;
+          if (typeof window.cargarInventario === "function") window.cargarInventario({ soloTabla: true });
+        }
+      } catch (_) {
+        const st = document.getElementById("lan-status");
+        if (st) st.textContent = "LAN: servidor no disponible";
+      }
+    }
+  })();
+
   // Auto-init on load
   sync.initSync().then(() => refrescarEstadoSync()).catch(() => refrescarEstadoSync());
 }).catch(err => console.error("Sync module error:", err));
+
 
 
 // ==========================================================================

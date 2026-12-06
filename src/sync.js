@@ -23,6 +23,7 @@ import { guardarEnBackendServer, sincronizarConBackendServer } from "./storage.j
 
 const SYNC_KEY_MODE = "audimed_sync_mode";
 const SYNC_KEY_HOSPITAL = "audimed_sync_hospital";
+const SYNC_KEY_HOSPITALES = "audimed_sync_hospitales";
 const SYNC_KEY_HOSPITAL_PASS = "audimed_sync_hospital_pass_hash";
 const SYNC_KEY_FIREBASE = "audimed_sync_firebase_config";
 const SYNC_KEY_LEADER = "audimed_sync_leader_id";
@@ -55,7 +56,7 @@ async function hashPassword(pass) {
 // ---------- Configuración ----------
 export function getSyncConfig() {
   return {
-    mode: localStorage.getItem(SYNC_KEY_MODE) || "offline",
+    mode: localStorage.getItem(SYNC_KEY_MODE) || "hybrid",
     hospitalId: localStorage.getItem(SYNC_KEY_HOSPITAL) || "",
     firebaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_FIREBASE) || JSON.stringify(DEFAULT_FIREBASE_CONFIG)),
   };
@@ -316,6 +317,58 @@ export async function sincronizarTodo() {
 }
 
 // ---------- Inicialización ----------
+
+// ---------- Gestión de hospitales ----------
+export function getHospitales() {
+  try { return JSON.parse(localStorage.getItem(SYNC_KEY_HOSPITALES) || "[]"); } catch (_) { return []; }
+}
+
+export async function agregarHospital(nombre, password) {
+  const hospitales = getHospitales();
+  const h = await hashPassword(password || "");
+  const id = "hospital-" + h.slice(0, 12);
+  if (hospitales.find(x => x.id === id)) {
+    return { ok: false, error: "El hospital ya existe." };
+  }
+  hospitales.push({ id, nombre: nombre || id, passwordHash: h, creado: new Date().toISOString() });
+  localStorage.setItem(SYNC_KEY_HOSPITALES, JSON.stringify(hospitales));
+  return { ok: true, id };
+}
+
+export async function seleccionarHospital(id, password) {
+  const hospitales = getHospitales();
+  const h = hospitales.find(x => x.id === id);
+  if (!h) return { ok: false, error: "Hospital no encontrado." };
+  if (password) {
+    const hash = await hashPassword(password);
+    if (hash !== h.passwordHash) return { ok: false, error: "Contraseña incorrecta." };
+  }
+  hospitalId = id;
+  localStorage.setItem(SYNC_KEY_HOSPITAL, id);
+  const cfg = getSyncConfig();
+  if (cfg.firebaseConfig) {
+    await initFirebase(cfg.firebaseConfig);
+  }
+  await sincronizarTodo();
+  notifySync({ mode: syncMode, hospitalId, firebaseReady, isLeader: !!leaderId });
+  return { ok: true, hospitalId: id };
+}
+
+function hashPasswordSync(pass) {
+  // Synchronous simple hash (for sync use). Real hashing is async via hashPassword.
+  let h = 0;
+  for (let i = 0; i < pass.length; i++) {
+    h = ((h << 5) - h + pass.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h).toString(16).padStart(12, "0").slice(0, 12);
+}
+
+// Asegurar hospital por defecto
+if (getHospitales().length === 0) {
+  agregarHospital("Hospital del Niño LP", "hospitalLP2026").catch(() => {});
+  localStorage.setItem(SYNC_KEY_HOSPITAL, "hospital-" + "hospitalLP2026".split("").reduce((a,c)=>((a<<5)-a+c.charCodeAt(0))|0,0).toString(16).padStart(12,"0").slice(0,12));
+}
+
 export async function initSync() {
   const cfg = getSyncConfig();
   syncMode = cfg.mode;
