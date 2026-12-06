@@ -8289,6 +8289,7 @@ window.cargarInventario = cargarInventario;
 // ==========================================================================
 // ==========================================================================
 // ==========================================================================
+// ==========================================================================
 // SINCRONIZACION EN TIEMPO REAL (SUPABASE)
 // ==========================================================================
 import("./sync.js").then((sync) => {
@@ -8303,28 +8304,24 @@ import("./sync.js").then((sync) => {
   }
 
   document.getElementById("btn-sync-activar")?.addEventListener("click", async () => {
-    const url = "https://isvyrbhfdfeonxfsqrvn.supabase.co";
-    const key = "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6";
-    const sbConfig = { url, anonKey: key };
-    const res = await sync.initSupabase(sbConfig);
+    const res = await sync.initSync();
     if (res.ok) {
-      await sync.setSyncConfig({ supabaseConfig: sbConfig });
       await sync.sincronizarTodo();
-      mostrarToast("Supabase activado. Datos sincronizados.", "success");
+      mostrarToast("Supabase conectado. Datos sincronizados.", "success");
     } else {
-      mostrarToast(res.error || "Error al activar Supabase.", "error");
+      mostrarToast(res.error || "Error al conectar.", "error");
     }
     refrescarEstadoSync();
   });
 
-  document.getElementById("btn-sync-desactivar")?.addEventListener("click", async () => {
-    mostrarToast("Supabase desactivado. Modo offline.", "success");
-    refrescarEstadoSync();
+  document.getElementById("btn-sync-desactivar")?.addEventListener("click", () => {
+    mostrarToast("Para desconectar, recarga la pagina.", "warning");
   });
 
   // Auto-init on load
   sync.initSync().then(() => refrescarEstadoSync()).catch(() => refrescarEstadoSync());
 }).catch(err => console.error("Sync module error:", err));
+
 
 
 
