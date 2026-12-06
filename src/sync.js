@@ -4,8 +4,6 @@
  */
 import { createClient } from "@supabase/supabase-js";
 
-const SYNC_KEY_HOSPITAL = "audimed_sync_hospital";
-const SYNC_KEY_HOSPITALES = "audimed_sync_hospitales";
 const SYNC_KEY_SUPABASE = "audimed_sync_supabase_config";
 
 const DEFAULT_SUPABASE_CONFIG = {
@@ -15,90 +13,34 @@ const DEFAULT_SUPABASE_CONFIG = {
 
 let supabase = null;
 let supabaseReady = false;
-let hospitalId = null;
-let realtimeUnsubs = [];
 let syncListeners = [];
-let initPromise = null;
+let realtimeUnsubs = [];
 
 export function onSyncChange(cb) { syncListeners.push(cb); }
 function notifySync(state) { syncListeners.forEach(cb => { try { cb(state); } catch (_) {} }); }
 
-// ---------- Hash ----------
-async function hashPassword(pass) {
-  if (!pass) return "";
-  try {
-    const buf = new TextEncoder().encode(pass);
-    const hash = await crypto.subtle.digest("SHA-256", buf);
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
-  } catch (_) {
-    return pass;
-  }
-}
-
 // ---------- Config ----------
 export function getSyncConfig() {
   return {
-    hospitalId: localStorage.getItem(SYNC_KEY_HOSPITAL) || "",
     supabaseConfig: JSON.parse(localStorage.getItem(SYNC_KEY_SUPABASE) || JSON.stringify(DEFAULT_SUPABASE_CONFIG)),
   };
 }
 
-export async function setSyncConfig({ hospitalId: hid, password, supabaseConfig }) {
-  if (password) {
-    const h = await hashPassword(password);
-    localStorage.setItem(SYNC_KEY_HOSPITAL_PASS, h);
-    if (!hid) hid = "hospital-" + h.slice(0, 12);
-  }
-  if (hid) {
-    hospitalId = hid;
-    localStorage.setItem(SYNC_KEY_HOSPITAL, hid);
-  }
+export async function setSyncConfig({ supabaseConfig }) {
   if (supabaseConfig) {
     localStorage.setItem(SYNC_KEY_SUPABASE, JSON.stringify(supabaseConfig));
   }
-  notifySync({ hospitalId, supabaseReady });
+  notifySync({ supabaseReady });
   return { ok: true };
-}
-
-// ---------- Hospitales ----------
-export function getHospitales() {
-  try { return JSON.parse(localStorage.getItem(SYNC_KEY_HOSPITALES) || "[]"); } catch (_) { return []; }
-}
-
-export async function agregarHospital(nombre, password) {
-  const hospitales = getHospitales();
-  const h = await hashPassword(password || "");
-  const id = "hospital-" + h.slice(0, 12);
-  if (hospitales.find(x => x.id === id)) {
-    return { ok: false, error: "El hospital ya existe." };
-  }
-  hospitales.push({ id, nombre: nombre || id, passwordHash: h, creado: new Date().toISOString() });
-  localStorage.setItem(SYNC_KEY_HOSPITALES, JSON.stringify(hospitales));
-  return { ok: true, id };
-}
-
-export async function seleccionarHospital(id, password) {
-  const hospitales = getHospitales();
-  const h = hospitales.find(x => x.id === id);
-  if (!h) return { ok: false, error: "Hospital no encontrado." };
-  if (password) {
-    const hash = await hashPassword(password);
-    if (hash !== h.passwordHash) return { ok: false, error: "Contraseña incorrecta." };
-  }
-  hospitalId = id;
-  localStorage.setItem(SYNC_KEY_HOSPITAL, id);
-  if (supabaseReady) await sincronizarTodo();
-  notifySync({ hospitalId, supabaseReady });
-  return { ok: true, hospitalId: id };
 }
 
 // ---------- Supabase (singleton) ----------
 export async function initSupabase(config) {
-  if (supabase) return { ok: true }; // ya inicializado
+  if (supabase) return { ok: true };
   const cfg = config || DEFAULT_SUPABASE_CONFIG;
   if (!cfg || !cfg.url || !cfg.anonKey) {
     supabaseReady = false;
-    return { ok: false, error: "Configuración de Supabase incompleta." };
+    return { ok: false, error: "Configuracion de Supabase incompleta." };
   }
   try {
     supabase = createClient(cfg.url, cfg.anonKey, {
@@ -106,7 +48,7 @@ export async function initSupabase(config) {
       realtime: { params: { eventsPerSecond: 10 } }
     });
     supabaseReady = true;
-    notifySync({ hospitalId, supabaseReady: true });
+    notifySync({ supabaseReady: true });
     return { ok: true };
   } catch (err) {
     supabaseReady = false;
@@ -115,7 +57,7 @@ export async function initSupabase(config) {
   }
 }
 
-// ---------- Rutas por hospital ----------
+// ---------- Tablas ----------
 function tableName(collection) {
   const map = { equipos: "equipos", evaluaciones: "evaluaciones", anexos: "anexos" };
   return map[collection] || collection;
@@ -124,17 +66,14 @@ function tableName(collection) {
 // ---------- Push / Pull ----------
 export async function pushToCloud(collection, data) {
   if (!supabaseReady || !supabase) return { ok: false, error: "Supabase no inicializado." };
-  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
-  if (!hid) return { ok: false, error: "No hay hospital seleccionado." };
   try {
     const table = tableName(collection);
-    await supabase.from(table).delete().eq("hospital_id", hid);
+    await supabase.from(table).delete().neq("id", 0);
     if (Array.isArray(data) && data.length > 0) {
-      const rows = data.map(item => ({ ...item, hospital_id: hid }));
-      const { error } = await supabase.from(table).insert(rows);
+      const { error } = await supabase.from(table).insert(data);
       if (error) throw error;
     } else if (data && typeof data === "object" && !Array.isArray(data)) {
-      const { error } = await supabase.from(table).insert({ ...data, hospital_id: hid });
+      const { error } = await supabase.from(table).insert(data);
       if (error) throw error;
     }
     return { ok: true };
@@ -146,11 +85,9 @@ export async function pushToCloud(collection, data) {
 
 export async function pullFromCloud(collection) {
   if (!supabaseReady || !supabase) return { ok: false, error: "Supabase no inicializado.", data: null };
-  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
-  if (!hid) return { ok: false, error: "No hay hospital seleccionado.", data: null };
   try {
     const table = tableName(collection);
-    const { data, error } = await supabase.from(table).select("*").eq("hospital_id", hid);
+    const { data, error } = await supabase.from(table).select("*");
     if (error) throw error;
     return { ok: true, data: data || [] };
   } catch (err) {
@@ -161,18 +98,13 @@ export async function pullFromCloud(collection) {
 
 export function listenCloud(collection, callback) {
   if (!supabaseReady || !supabase) return () => {};
-  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
-  if (!hid) return () => {};
   const table = tableName(collection);
   const channel = supabase
-    .channel(`${table}_${hid}`)
-    .on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
-      const row = payload.new || payload.old;
-      if (row && row.hospital_id === hid) {
-        pullFromCloud(collection).then(res => {
-          if (res.ok) callback(res.data);
-        });
-      }
+    .channel(`${table}_changes`)
+    .on("postgres_changes", { event: "*", schema: "public", table }, () => {
+      pullFromCloud(collection).then(res => {
+        if (res.ok) callback(res.data);
+      });
     })
     .subscribe();
   return () => {
@@ -182,10 +114,6 @@ export function listenCloud(collection, callback) {
 
 // ---------- Sincronización completa ----------
 export async function sincronizarTodo() {
-  const hid = hospitalId || localStorage.getItem(SYNC_KEY_HOSPITAL);
-  if (!hid) return { ok: false, error: "No hay hospital seleccionado." };
-  hospitalId = hid;
-
   if (!supabaseReady) {
     const cfg = getSyncConfig();
     await initSupabase(cfg.supabaseConfig);
@@ -194,58 +122,50 @@ export async function sincronizarTodo() {
 
   try {
     const equiposRes = await pullFromCloud("equipos");
-    if (equiposRes.ok && Array.isArray(equiposRes.data)) {
-      const equipos = equiposRes.data.map(({ hospital_id, ...rest }) => rest);
-      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
+    if (equiposRes.ok && Array.isArray(equiposRes.data) && equiposRes.data.length > 0) {
+      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
       if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
         try { window.invalidarCacheEquipos(); } catch (_) {}
       }
     }
     const evalsRes = await pullFromCloud("evaluaciones");
-    if (evalsRes.ok && Array.isArray(evalsRes.data)) {
-      const evals = evalsRes.data.map(({ hospital_id, ...rest }) => rest);
-      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evals));
+    if (evalsRes.ok && Array.isArray(evalsRes.data) && evalsRes.data.length > 0) {
+      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evalsRes.data));
     }
     const anexosRes = await pullFromCloud("anexos");
-    if (anexosRes.ok && Array.isArray(anexosRes.data)) {
-      const anexos = anexosRes.data.map(({ hospital_id, ...rest }) => rest);
+    if (anexosRes.ok && Array.isArray(anexosRes.data) && anexosRes.data.length > 0) {
       const anexosObj = {};
-      anexos.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
+      anexosRes.data.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
       if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
     }
 
-    // Limpiar listeners anteriores
+    // Tiempo real
     realtimeUnsubs.forEach(u => { try { u(); } catch (_) {} });
     realtimeUnsubs = [];
-    // Tiempo real
     const unsubEquipos = listenCloud("equipos", (data) => {
-      if (Array.isArray(data)) {
-        const equipos = data.map(({ hospital_id, ...rest }) => rest);
-        localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
+      if (Array.isArray(data) && data.length > 0) {
+        localStorage.setItem("biomed_reb_equipos", JSON.stringify(data));
         if (typeof window !== "undefined" && typeof window.cargarInventario === "function") {
           try { window.cargarInventario({ soloTabla: true }); } catch (_) {}
         }
-        notifySync({ hospitalId, supabaseReady: true, remoteUpdate: true });
+        notifySync({ supabaseReady: true, remoteUpdate: true });
       }
     });
     const unsubEvals = listenCloud("evaluaciones", (data) => {
-      if (Array.isArray(data)) {
-        const evals = data.map(({ hospital_id, ...rest }) => rest);
-        localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evals));
+      if (Array.isArray(data) && data.length > 0) {
+        localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(data));
       }
     });
     const unsubAnexos = listenCloud("anexos", (data) => {
-      if (Array.isArray(data)) {
-        const anexos = data.map(({ hospital_id, ...rest }) => rest);
+      if (Array.isArray(data) && data.length > 0) {
         const anexosObj = {};
-        anexos.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
+        data.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
         if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
       }
     });
-
     realtimeUnsubs.push(unsubEquipos, unsubEvals, unsubAnexos);
 
-    notifySync({ hospitalId, supabaseReady: true, synced: true });
+    notifySync({ supabaseReady: true, synced: true });
     return { ok: true };
   } catch (err) {
     console.error("sincronizarTodo error:", err);
@@ -259,27 +179,30 @@ export async function autoConnectPeer() {
   if (cfg.supabaseConfig) {
     await initSupabase(cfg.supabaseConfig);
   }
-  if (supabaseReady && cfg.hospitalId) {
-    hospitalId = cfg.hospitalId;
+  if (supabaseReady) {
     await sincronizarTodo();
   }
-  return { ok: true, hospitalId, supabaseReady };
+  return { ok: true, supabaseReady };
 }
 
 // ---------- Inicialización ----------
 export async function initSync() {
   const cfg = getSyncConfig();
-  hospitalId = cfg.hospitalId;
   if (cfg.supabaseConfig) {
     await initSupabase(cfg.supabaseConfig);
   }
-  if (hospitalId && supabaseReady) {
+  if (supabaseReady) {
     await sincronizarTodo();
   }
-  notifySync({ hospitalId, supabaseReady });
-  return { ok: true, hospitalId, supabaseReady };
+  notifySync({ supabaseReady });
+  return { ok: true, supabaseReady };
 }
 
 export function getSyncStatus() {
-  return { mode: "cloud", hospitalId, supabaseReady, isLeader: false, peers: [] };
+  return { mode: "cloud", supabaseReady, peers: [] };
 }
+
+// ---------- Stubs para compatibilidad ----------
+export function getHospitales() { return []; }
+export async function agregarHospital() { return { ok: false, error: "No disponible." }; }
+export async function seleccionarHospital() { return { ok: false, error: "No disponible." }; }

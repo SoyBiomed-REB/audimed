@@ -201,41 +201,28 @@
         </div>
       </div>
 
-      <!-- PANEL DE SINCRONIZACION -->
+            <!-- PANEL DE SINCRONIZACION -->
       <div class="control-admin-banner" style="margin-top: 18px;">
         <div>
           <span class="page-eyebrow">Sincronizacion en tiempo real</span>
           <h2 class="page-title" style="font-size: 18px;">Configuracion de sincronizacion (Supabase)</h2>
           <p class="page-subtitle">
-            Sincronizacion en la nube con Supabase. Mantener localStorage como cache local.
+            Sincronizacion en la nube con Supabase. Los datos se comparten entre todas las computadoras conectadas.
           </p>
         </div>
       </div>
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px;">
-
-        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff;">
-          <label style="font-weight: 600; font-size: 13px;">Hospitales</label>
-          <div id="sync-hospitales-lista" style="margin-top: 8px; max-height: 120px; overflow-y: auto;"></div>
-          <div style="display: flex; gap: 6px; margin-top: 8px;">
-            <input type="text" id="sync-nuevo-hospital-nombre" placeholder="Nombre del hospital" style="flex: 1; padding: 6px;">
-            <input type="password" id="sync-nuevo-hospital-pass" placeholder="Contrasena" style="flex: 1; padding: 6px;">
-            <button type="button" class="btn btn-sm" id="btn-sync-agregar-hospital">Agregar</button>
-          </div>
-          <input type="hidden" id="sync-hospital-id" value="">
-          <input type="hidden" id="sync-hospital-pass" value="">
-        </div>
+      <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; margin-bottom: 12px;">
+        <label style="font-weight: 600; font-size: 13px;">URL de Supabase</label>
+        <input type="text" id="sync-supabase-url" value="https://isvyrbhfdfeonxfsqrvn.supabase.co" style="width: 100%; margin-top: 6px; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px;">
+        <label style="font-weight: 600; font-size: 13px; margin-top: 10px; display: block;">Publishable Key</label>
+        <input type="text" id="sync-supabase-key" value="sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6" style="width: 100%; margin-top: 6px; padding: 6px; border: 1px solid #e2e8f0; border-radius: 4px;">
       </div>
-      <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fff; margin-bottom: 18px;">
-        <label style="font-weight: 600; font-size: 13px;">Configuracion Supabase</label>
-        <input type="text" id="sync-supabase-url" placeholder="URL: https://xxx.supabase.co" style="width: 100%; margin-top: 6px; padding: 6px;" value="https://isvyrbhfdfeonxfsqrvn.supabase.co">
-        <input type="text" id="sync-supabase-key" placeholder="Publishable key: sb_publishable_..." style="width: 100%; margin-top: 6px; padding: 6px;" value="sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6">
-      </div>
-      <div style="display: flex; gap: 8px; margin-bottom: 18px;">
-        <button type="button" class="btn btn-primary" id="btn-sync-guardar">Guardar configuracion</button>
-        <button type="button" class="btn btn-sm" id="btn-sync-activar">Activar Supabase</button>
+      <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+        <button type="button" class="btn btn-primary" id="btn-sync-activar">Activar Supabase</button>
         <button type="button" class="btn btn-sm" id="btn-sync-desactivar">Desactivar</button>
       </div>
       <div id="sync-status" style="font-size: 12px; color: #64748b; padding: 8px; background: #f8fafc; border-radius: 6px;">Estado: sin configurar</div>
+
 
       <!-- Nota: sincronizacion via Firebase (nube) -->
       <div style="margin-top: 12px; padding: 8px; background: #f0f9ff; border-radius: 6px; font-size: 12px; color: #1e40af;">
