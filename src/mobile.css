@@ -4,7 +4,7 @@
   display: none;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   .app-global-topbar {
     border-top-width: 2px;
   }
@@ -236,5 +236,42 @@
   [style*="grid-template-columns"],
   [class*="grid"] {
     grid-template-columns: 1fr !important;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .topbar-inner {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+
+  .topbar-left {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .topbar-right {
+    width: auto;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-right > * {
+    flex-shrink: 0;
+  }
+
+  .app-global-topbar .topbar-brand-dept {
+    font-size: 10px;
+  }
+
+  .inventario-areas-sidebar {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .areas-mobile-toggle {
+    min-height: 42px;
   }
 }
