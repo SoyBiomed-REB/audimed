@@ -8101,12 +8101,11 @@ async function subirFotoAX02(dataUrl) {
     });
     if (!resp.ok) return null;
     const text = await resp.text();
-    // La respuesta puede ser la URL directamente o un JSON
     try {
       const json = JSON.parse(text);
-      return json.url || json.link || json.image || text.trim();
+      return json?.data?.url || json.url || json.link || json.image || null;
     } catch (_) {
-      return text.trim();
+      return text.trim() || null;
     }
   } catch (err) {
     console.warn("Error subiendo foto a X02:", err);
@@ -8147,9 +8146,11 @@ async function persistirFotosEquipo(eq, fotos, accionAuditoria, mensaje) {
       eq.fotosX02 = urls;
       eq.fotoX02 = urls[0] || null;
       await saveEquipo(eq);
+    }
+    if (urls.length === unicas.length) {
       mostrarToast(mensaje + " (subidas a X02: " + urls.length + ")");
     } else {
-      mostrarToast(mensaje);
+      mostrarToast(`${mensaje}. Solo se subieron ${urls.length} de ${unicas.length} fotos a X02; revise la conexión o la clave de X02.`, "warning");
     }
   } catch (err) {
     console.warn("No se pudieron subir las fotos a X02:", err);
