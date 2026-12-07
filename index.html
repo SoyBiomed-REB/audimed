@@ -569,25 +569,28 @@
       <div class="inventario-layout-wrapper">
         <!-- PANEL LATERAL DE ÁREAS DEL HOSPITAL -->
         <aside class="inventario-areas-sidebar" id="sidebar-areas-hospital">
-          <div class="areas-sidebar-header">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-              <div>
-                <h4 class="areas-sidebar-title">Áreas del Hospital</h4>
-                <span class="areas-sidebar-sub">Zonas registradas</span>
-              </div>
-              <span id="badge-total-areas" class="badge-areas-total">
-                0 áreas
-              </span>
+          <button type="button" class="areas-mobile-toggle" id="btn-toggle-areas-hospital"
+            aria-expanded="false" aria-controls="contenido-areas-hospital">
+            <span class="areas-mobile-toggle-label">
+              <span class="areas-sidebar-title">Áreas del Hospital</span>
+              <span class="areas-sidebar-sub">Zonas registradas</span>
+            </span>
+            <span id="badge-total-areas" class="badge-areas-total">0 áreas</span>
+            <svg class="areas-mobile-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </button>
+
+          <div class="areas-mobile-content" id="contenido-areas-hospital">
+            <div class="areas-search-wrap">
+              <input type="text" id="filtro-areas-input" class="areas-search-input" placeholder="Filtrar área...">
             </div>
-          </div>
 
-          <div class="areas-search-wrap">
-            <input type="text" id="filtro-areas-input" class="areas-search-input" placeholder="Filtrar área...">
-          </div>
-
-          <div class="areas-lista-scroll" id="lista-areas-hospital">
-            <div style="text-align: center; padding: 20px 10px; color: #6b7280; font-size: 12px;">
-              Cargando áreas...
+            <div class="areas-lista-scroll" id="lista-areas-hospital">
+              <div style="text-align: center; padding: 20px 10px; color: #6b7280; font-size: 12px;">
+                Cargando áreas...
+              </div>
             </div>
           </div>
         </aside>

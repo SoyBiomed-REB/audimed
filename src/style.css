@@ -756,6 +756,35 @@ body {
   top: 76px;
 }
 
+.areas-mobile-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.areas-mobile-toggle-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.areas-mobile-chevron {
+  display: none;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  transition: transform 0.18s ease;
+}
+
 .areas-sidebar-title {
   margin: 0;
   font-size: 13.5px;

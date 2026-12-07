@@ -1549,6 +1549,19 @@ function inicializarUI() {
     renderizarSidebarAreasHospital(allEquipos, _filtroAreaActiva);
   });
 
+  const sidebarAreas = document.getElementById("sidebar-areas-hospital");
+  const toggleAreas = document.getElementById("btn-toggle-areas-hospital");
+  toggleAreas?.addEventListener("click", () => {
+    const abierto = sidebarAreas?.classList.toggle("areas-panel-open") || false;
+    toggleAreas.setAttribute("aria-expanded", String(abierto));
+  });
+  document.getElementById("lista-areas-hospital")?.addEventListener("click", event => {
+    if (!window.matchMedia("(max-width: 720px)").matches) return;
+    if (!event.target.closest(".btn-area-item")) return;
+    sidebarAreas?.classList.remove("areas-panel-open");
+    toggleAreas?.setAttribute("aria-expanded", "false");
+  });
+
   // Botón Nuevo Equipo y Modal
   document.getElementById("btn-nuevo-equipo")?.addEventListener("click", () => {
     if (!tieneNivelEditor()) {

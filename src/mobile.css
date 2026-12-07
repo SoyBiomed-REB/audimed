@@ -151,6 +151,41 @@
   .inventario-areas-sidebar {
     width: 100%;
     min-width: 0;
+    max-width: 100%;
+    padding: 10px 12px;
+  }
+
+  .areas-mobile-toggle {
+    min-height: 48px;
+    gap: 10px;
+  }
+
+  .areas-mobile-toggle-label {
+    flex: 1 1 auto;
+  }
+
+  .areas-sidebar-title {
+    font-size: 14px;
+  }
+
+  .areas-sidebar-sub {
+    font-size: 12px;
+  }
+
+  .areas-mobile-chevron {
+    display: block;
+  }
+
+  .areas-mobile-content {
+    display: none;
+  }
+
+  .inventario-areas-sidebar.areas-panel-open .areas-mobile-content {
+    display: block;
+  }
+
+  .inventario-areas-sidebar.areas-panel-open .areas-mobile-chevron {
+    transform: rotate(180deg);
   }
 
   .inventario-catalogo-container {
