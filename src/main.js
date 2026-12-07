@@ -2183,6 +2183,59 @@ async function ejecutarEliminacionMasiva() {
   }
 }
 
+const COEFICIENTE_DEPRECIACION_EQUIPOS = 0.125;
+
+/**
+ * Estimación lineal del valor neto según el coeficiente anual indicado para
+ * equipos e instalaciones (D.S. 24051). Se usa CA × (1 − 12,5% × años),
+ * limitado a cero; no representa valor de mercado ni sustituye la contabilidad.
+ */
+function calcularValorDepreciadoEquipo(eq, fechaReferencia = new Date()) {
+  const costo = parsearCostoMoneda(eq?.costo_adquisicion);
+  if (!(costo > 0)) return { costo: 0, depreciacionAnual: 0, anios: 0, valor: 0, fuente: "sin costo registrado" };
+
+  let anios = null;
+  let fuente = "";
+  for (const campo of ["fecha_adquisicion", "fecha_instalacion", "fecha_recepcion"]) {
+    const iso = normalizarFechaISO(eq?.[campo], { modoFecha: true });
+    if (!iso) continue;
+    const [y, m, d] = iso.split("-").map(Number);
+    if (!y || !m || !d) continue;
+    anios = fechaReferencia.getFullYear() - y;
+    const aniversarioAunNoCumplido =
+      fechaReferencia.getMonth() + 1 < m ||
+      (fechaReferencia.getMonth() + 1 === m && fechaReferencia.getDate() < d);
+    if (aniversarioAunNoCumplido) anios -= 1;
+    anios = Math.max(0, anios);
+    fuente = campo.replaceAll("_", " ");
+    break;
+  }
+
+  if (anios == null) {
+    const anoFab = obtenerAnoFabricacionNumero(eq);
+    if (anoFab && anoFab <= fechaReferencia.getFullYear()) {
+      anios = fechaReferencia.getFullYear() - anoFab;
+      fuente = "año de fabricación";
+    } else if (Number.isFinite(Number(eq?.antiguedad_er))) {
+      anios = Math.max(0, Math.floor(Number(eq.antiguedad_er)));
+      fuente = "antigüedad registrada";
+    } else {
+      anios = 0;
+      fuente = "sin fecha de referencia";
+    }
+  }
+
+  const depreciacionAnual = costo * COEFICIENTE_DEPRECIACION_EQUIPOS;
+  const valor = Math.max(0, costo - depreciacionAnual * anios);
+  return {
+    costo,
+    depreciacionAnual: Math.round(depreciacionAnual * 100) / 100,
+    anios,
+    valor: Math.round(valor * 100) / 100,
+    fuente
+  };
+}
+
 // INVENTARIO
 export function cargarInventario(options = {}) {
   try {
@@ -2324,6 +2377,8 @@ export function cargarInventario(options = {}) {
       const antER = obtenerAntiguedadNumero(eq);
       const erDisplay = `${antER} años`;
       const costoNum = parsearCostoMoneda(eq.costo_adquisicion);
+      const depreciacionCA = calcularValorDepreciadoEquipo(eq);
+      const ayudaDepreciacion = `Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. Valor neto contable estimado; no es una tasación de mercado.`;
       const codDisplay = eq.codigo_institucional || eq.codigo_patrimonial || eq.codigo_biomedico || eq.codigo || "S/C";
       const marcaDisplay = eq.fabricante || eq.marca || eq.empresa_proveedora || "";
       const modeloDisplay = eq.modelo || "";
@@ -2365,7 +2420,12 @@ export function cargarInventario(options = {}) {
           </td>
           <td>${marcaDisplay} ${modeloDisplay}</td>
           <td>${serieDisplay}</td>
-          <td>Bs. ${costoNum.toLocaleString()}</td>
+          <td>
+            <span style="display: block;">Bs. ${costoNum.toLocaleString("es-BO")}</span>
+            <small title="${ayudaDepreciacion}" style="display: block; margin-top: 3px; color: #64748b; font-size: 10.5px; white-space: nowrap;">
+              Valor actual est.: Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </small>
+          </td>
           <td>${erDisplay}</td>
           <td>${badgeHtml}</td>
           <td>
@@ -5147,6 +5207,7 @@ export function verDetalleEquipo(id) {
   const antER = obtenerAntiguedadNumero(eq);
   const vidaUtil = Number(eq.vida_util_estimada) || 10;
   const costoNum = parsearCostoMoneda(eq.costo_adquisicion);
+  const depreciacionCA = calcularValorDepreciadoEquipo(eq);
   const fotosEquipo = fotosDelEquipo(eq);
 
   const pctVidaUtil = Math.min(100, Math.round((antER / vidaUtil) * 100));
@@ -5295,7 +5356,10 @@ export function verDetalleEquipo(id) {
         <div class="detail-kpi-item" data-tooltip-title="Costo de Adquisición (CA)" data-tooltip="Valor original de compra o reposición registrado en Activos Fijos. Sirve para validar el umbral legal del 50% en reparaciones.">
           <span class="detail-kpi-label" data-tooltip-badge data-tooltip-title="Costo Adquisición (CA)" data-tooltip="Precio patrimonial registrado en Bolivianos [Bs] del equipo médico.">Costo Adquisición (CA)</span>
           <strong class="detail-kpi-value" style="color: var(--primary);">Bs. ${costoNum.toLocaleString()}</strong>
-          <span class="detail-kpi-sub">Valor patrimonial registrado</span>
+          <span class="detail-kpi-sub">Costo original registrado</span>
+          <span class="detail-kpi-sub" title="Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. No equivale al valor de mercado.">
+            Valor actual estimado: Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </span>
         </div>
         <div class="detail-kpi-item" data-tooltip-title="Antigüedad (ER) vs Vida Útil (EV)" data-tooltip="Compara los años reales transcurridos desde la fabricación/instalación frente a la esperanza de vida normativa (${pctVidaUtil}% transcurrida).">
           <span class="detail-kpi-label" data-tooltip-badge data-tooltip-title="Antigüedad vs Vida Útil" data-tooltip="Relación ER / EV que alimenta la rama de Vida Útil (VU) en el cálculo REB.">Antigüedad vs Vida Útil</span>
