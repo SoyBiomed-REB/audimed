@@ -28,6 +28,45 @@ export async function subirFotoAX02(dataUrl) {
   }
 }
 
+async function descargarFotoX02(url) {
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return null;
+    const blob = await resp.blob();
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Reconstruye las fotos locales de un equipo cuando no existen en este navegador
+ * (por ejemplo, un equipo subido desde otra computadora). Devuelve true si restauró algo.
+ */
+export async function restaurarFotosX02(eq) {
+  const mapaActual = eq.fotosX02 && typeof eq.fotosX02 === "object" && !Array.isArray(eq.fotosX02) ? eq.fotosX02 : {};
+  const urls = Object.values(mapaActual);
+  if (!urls.length) return false;
+  const descargadas = [];
+  for (const url of urls) {
+    const dataUrl = await descargarFotoX02(url);
+    if (dataUrl && dataUrl.startsWith("data:image/")) descargadas.push({ dataUrl, url });
+  }
+  if (!descargadas.length) return false;
+  const mapa = {};
+  descargadas.forEach(({ dataUrl, url }) => { mapa[claveFotoX02(dataUrl)] = url; });
+  eq.fotos = descargadas.map(d => d.dataUrl);
+  eq.foto = descargadas[0].dataUrl;
+  eq.fotosX02 = mapa;
+  eq.fotoX02 = descargadas[0].url;
+  return true;
+}
+
 export async function borrarFotoAX02(url) {
   const nombre = String(url || "").split("/").pop();
   if (!nombre || !API_KEY) return false;
@@ -69,10 +108,14 @@ export async function sincronizarFotosX02(eq) {
     const url = await subirFotoAX02(foto);
     if (url) mapa[clave] = url;
   }
-  const cambio = JSON.stringify(previas) !== JSON.stringify(mapa);
+  const formatoAntiguo = Array.isArray(eq.fotosX02) ? eq.fotosX02 : null;
+  const cambio = formatoAntiguo !== null || JSON.stringify(previas) !== JSON.stringify(mapa);
   if (cambio) {
     for (const clave of Object.keys(previas)) {
       if (!mapa[clave]) await borrarFotoAX02(previas[clave]);
+    }
+    if (formatoAntiguo && fotos.every(f => mapa[claveFotoX02(f)])) {
+      for (const url of formatoAntiguo) await borrarFotoAX02(url);
     }
     eq.fotosX02 = mapa;
     eq.fotoX02 = fotos.length ? mapa[claveFotoX02(fotos[0])] || null : null;

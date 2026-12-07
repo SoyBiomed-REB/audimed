@@ -248,6 +248,12 @@ export async function hidratarFotosEquipos() {
   if (!_storageInitialized) initStorage();
   const lista = getEquipos();
   await hidratarEquipos(lista);
+  const { restaurarFotosX02 } = await import("./x02.js");
+  for (const eq of lista) {
+    if (fotosDelEquipo(eq).length === 0 && eq.fotosX02 && Object.keys(eq.fotosX02).length) {
+      try { await restaurarFotosX02(eq); } catch (_) {}
+    }
+  }
   _equiposMemoryCache = lista;
   _fotosHidratadas = true;
   subirFotosX02Pendientes();
