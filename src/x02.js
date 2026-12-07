@@ -28,6 +28,22 @@ export async function subirFotoAX02(dataUrl) {
   }
 }
 
+export async function borrarFotoAX02(url) {
+  const nombre = String(url || "").split("/").pop();
+  if (!nombre || !API_KEY) return false;
+  const base = UPLOAD_URL.replace(/\/upload$/, "/user/images/");
+  try {
+    const resp = await fetch(base + encodeURIComponent(nombre), {
+      method: "DELETE",
+      headers: { "x-api-key": API_KEY }
+    });
+    return resp.ok;
+  } catch (err) {
+    console.warn("Error borrando foto en X02:", err);
+    return false;
+  }
+}
+
 export function claveFotoX02(dataUrl) {
   let h = 5381;
   for (let i = 0; i < dataUrl.length; i++) h = ((h << 5) + h + dataUrl.charCodeAt(i)) | 0;
@@ -55,6 +71,9 @@ export async function sincronizarFotosX02(eq) {
   }
   const cambio = JSON.stringify(previas) !== JSON.stringify(mapa);
   if (cambio) {
+    for (const clave of Object.keys(previas)) {
+      if (!mapa[clave]) await borrarFotoAX02(previas[clave]);
+    }
     eq.fotosX02 = mapa;
     eq.fotoX02 = fotos.length ? mapa[claveFotoX02(fotos[0])] || null : null;
   }
