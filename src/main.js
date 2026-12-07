@@ -467,6 +467,19 @@ function iniciarSincronizacionMultiNavegador() {
     ejecutarSincronizacion(false);
   });
 
+  // C2. Cambios llegados desde Supabase (tiempo real o sondeo)
+  let reintentoRemoto = null;
+  async function aplicarCambiosRemotos() {
+    if (hayFormularioActivo()) {
+      clearTimeout(reintentoRemoto);
+      reintentoRemoto = setTimeout(aplicarCambiosRemotos, 3000);
+      return;
+    }
+    try { await hidratarFotosEquipos(); } catch (_) {}
+    refrescarVistasActuales();
+  }
+  window.addEventListener("audimed:datos-remotos", aplicarCambiosRemotos);
+
   // D. Verificación periódica (cada 10s). Solo aplica versiones realmente más nuevas.
   setInterval(() => {
     ejecutarSincronizacion(false);
