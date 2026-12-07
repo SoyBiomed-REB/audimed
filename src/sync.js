@@ -14,6 +14,7 @@ const TABLAS = {
   equipos: { clave: "biomed_reb_equipos", esLista: true },
   evaluaciones: { clave: "biomed_reb_evaluaciones", esLista: true },
   anexos: { clave: "biomed_reb_anexos", esLista: false },
+  usuarios: { clave: "biomed_reb_lista_usuarios", esLista: true },
 };
 
 let supabase = null;
@@ -67,6 +68,21 @@ export async function pushToCloud(collection, data) {
     return { ok: true };
   } catch (err) {
     console.error("pushToCloud error:", err);
+    return { ok: false, error: err?.message };
+  }
+}
+
+export async function deleteFromCloud(collection, ids) {
+  if (!ready || !supabase) return { ok: false, error: "No conectado" };
+  const lista = (ids || []).map(String);
+  try {
+    for (let i = 0; i < lista.length; i += LOTE) {
+      const { error } = await supabase.from(collection).delete().in("id", lista.slice(i, i + LOTE));
+      if (error) throw error;
+    }
+    return { ok: true };
+  } catch (err) {
+    console.error("deleteFromCloud error:", err);
     return { ok: false, error: err?.message };
   }
 }

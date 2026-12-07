@@ -582,8 +582,17 @@ export async function saveEquipo(equipo) {
   return guardado ? savedId : null;
 }
 
+async function borrarEquiposEnNube(ids) {
+  if (!ids.length) return;
+  try {
+    const sync = await import("./sync.js");
+    await sync.deleteFromCloud("equipos", ids);
+  } catch (_) {}
+}
+
 export async function deleteEquipo(id) {
-  let list = [...getEquipos()];
+  const original = getEquipos();
+  let list = [...original];
   const targetStr = String(id).trim();
   const initialLen = list.length;
   const eq = list.find(e => String(e.id).trim() === targetStr || (e.codigo_patrimonial && String(e.codigo_patrimonial).trim() === targetStr));
@@ -595,6 +604,10 @@ export async function deleteEquipo(id) {
   });
 
   const guardado = await safeGuardarEquiposEnLocalStorage(list);
+  if (guardado) {
+    const restantes = new Set(list.map(e => String(e.id)));
+    await borrarEquiposEnNube(original.filter(e => !restantes.has(String(e.id))).map(e => String(e.id)));
+  }
   try {
     addAuditLog("Inventario", "Eliminación", { id, nombre: eq?.nombre });
   } catch (_) {}
@@ -622,6 +635,7 @@ export async function deleteEquiposLote(ids) {
   const restantes = lista.filter(e => !eliminados.includes(e));
   const guardado = await safeGuardarEquiposEnLocalStorage(restantes);
   if (!guardado) return { eliminados: 0, noEncontrados: [], error: "No se pudo guardar la baja en el almacenamiento" };
+  await borrarEquiposEnNube(eliminados.map(e => String(e.id)));
 
   const clavesEncontradas = new Set(
     eliminados.flatMap(e => [String(e.id), e.codigo_patrimonial ? String(e.codigo_patrimonial) : ""])

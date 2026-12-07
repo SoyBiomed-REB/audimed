@@ -175,8 +175,13 @@ export function obtenerListaUsuarios() {
     console.error("Error al leer lista de usuarios:", e);
   }
 
-  // Si no existe, inicializar con los usuarios por defecto
-  guardarListaUsuarios(USUARIOS_INICIALES);
+  // Si no existe, inicializar con los usuarios por defecto (sin subir a la nube)
+  try {
+    localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(USUARIOS_INICIALES));
+  } catch (e) {
+    console.error("Error al inicializar lista de usuarios:", e);
+  }
+  guardarEnBackendServer({ usuarios: USUARIOS_INICIALES });
   return USUARIOS_INICIALES;
 }
 
@@ -184,12 +189,27 @@ export function obtenerListaUsuarios() {
  * Guarda la lista de usuarios en localStorage y en el servidor compartido
  */
 export function guardarListaUsuarios(lista) {
+  let anteriores = [];
+  try {
+    anteriores = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || "[]");
+  } catch (_) {}
   try {
     localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(lista));
   } catch (e) {
     console.error("Error al guardar lista de usuarios:", e);
   }
   guardarEnBackendServer({ usuarios: lista });
+  sincronizarUsuariosNube(anteriores, lista);
+}
+
+async function sincronizarUsuariosNube(anteriores, lista) {
+  try {
+    const sync = await import("./sync.js");
+    const actuales = new Set(lista.map(u => String(u.id)));
+    const borrados = anteriores.map(u => String(u.id)).filter(id => !actuales.has(id));
+    await sync.deleteFromCloud("usuarios", borrados);
+    await sync.pushToCloud("usuarios", lista);
+  } catch (_) {}
 }
 
 /**
