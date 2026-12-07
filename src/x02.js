@@ -4,6 +4,48 @@ import { leerFotosX02Remotas } from "./sync.js";
 const UPLOAD_URL = import.meta.env.VITE_X02_UPLOAD_URL || "https://up.x02.me/api/upload";
 const API_KEY = import.meta.env.VITE_X02_API_KEY || "";
 
+/** Sube un archivo contractual u otro documento a la biblioteca de X02. */
+export async function subirArchivoAX02(file) {
+  if (!file || typeof file.name !== "string") {
+    throw new Error("Seleccione un archivo válido.");
+  }
+  if (!API_KEY) {
+    throw new Error("X02 no está configurado en esta versión de la aplicación.");
+  }
+
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const endpoint = `${UPLOAD_URL}${UPLOAD_URL.includes("?") ? "&" : "?"}format=json`;
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "x-api-key": API_KEY },
+      body: form
+    });
+  } catch (err) {
+    throw new Error("No se pudo conectar con X02. Revise la conexión e intente otra vez.");
+  }
+
+  const text = await response.text();
+  let payload = {};
+  try { payload = JSON.parse(text); } catch (_) {}
+  if (!response.ok) {
+    throw new Error(payload?.error || payload?.message || `X02 rechazó el archivo (HTTP ${response.status}).`);
+  }
+
+  const result = payload?.data || payload;
+  const url = result?.url || result?.link || result?.image;
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw new Error("X02 recibió el archivo, pero no devolvió un enlace válido.");
+  }
+  return {
+    url,
+    filename: result.filename || file.name,
+    originalFilename: result.originalFilename || file.name
+  };
+}
+
 export async function subirFotoAX02(dataUrl) {
   if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
   try {

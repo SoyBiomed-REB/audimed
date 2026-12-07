@@ -44,7 +44,7 @@ import {
   guardarEscenarioPagem
 } from "./storage.js";
 import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
-import { borrarFotosQuitadasX02 } from "./x02.js";
+import { borrarFotosQuitadasX02, subirArchivoAX02 } from "./x02.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -4253,40 +4253,67 @@ function renderizarFormularioCapturaActual() {
   // Subida de contrato (Anexo 9) desde la pestaña de formularios
   const uploadAnexo9 = document.getElementById("cap-upload-anexo9");
   const statusAnexo9 = document.getElementById("cap-upload-anexo9-status");
+  const urlAnexo9 = document.getElementById("cap-upload-anexo9-url");
+  const nombreAnexo9 = document.getElementById("cap-upload-anexo9-nombre");
+  const linkAnexo9 = document.getElementById("cap-upload-anexo9-link");
   if (uploadAnexo9) {
     uploadAnexo9.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      if (statusAnexo9) statusAnexo9.textContent = file.name;
+      const botonGuardar = document.getElementById("btn-guardar-captura");
+      if (statusAnexo9) statusAnexo9.textContent = `Subiendo ${file.name} a X02…`;
+      if (botonGuardar) botonGuardar.disabled = true;
+      let archivoSubido = false;
       try {
-        const { workbook } = await leerArchivoExcel(file);
-        const sheet = (workbook?.Sheets || []).find(sh => /contrato/i.test(sh.name || ""));
-        if (sheet) {
-          const rows = (window.XLSX ? window.XLSX.utils.sheet_to_json(sheet) : []);
-          if (rows.length > 0) {
-            const r = rows[0];
-            const setVal = (k, v) => {
-              const el = document.getElementById("cap-campo-" + k);
-              if (el && v != null && v !== "") el.value = v;
-            };
-            setVal("empresa", r["Proveedor"] || r["Empresa"] || r["Proveedor / Empresa"]);
-            setVal("tipo_contrato", r["Tipo"] || r["Tipo de Contrato"] || r["Tipo Contrato"]);
-            setVal("periodo", r["Periodo"] || r["Periodo Contractual"]);
-            setVal("vencimiento", r["Vencimiento"] || r["Vencimiento Garantia"] || r["Vencimiento Garantía"]);
-            setVal("costo_contrato", r["Costo"] || r["Costo [Bs]"] || r["Costo Contrato"]);
-            mostrarToast("Datos del contrato cargados en el formulario.", "success");
-          } else {
-            mostrarToast("El archivo no contiene filas de contrato legibles.", "warning");
-          }
-        } else {
-          mostrarToast("No se encontró una hoja de contratos en el archivo.", "warning");
+        const remoto = await subirArchivoAX02(file);
+        if (urlAnexo9) urlAnexo9.value = remoto.url;
+        if (nombreAnexo9) nombreAnexo9.value = remoto.originalFilename || file.name;
+        if (statusAnexo9) statusAnexo9.textContent = `Subido a X02: ${remoto.originalFilename || file.name}`;
+        if (linkAnexo9) {
+          linkAnexo9.href = remoto.url;
+          linkAnexo9.style.display = "inline";
         }
+        archivoSubido = true;
       } catch (err) {
-        console.error(err);
-        mostrarToast("No se pudo leer el archivo de contrato.", "error");
+        console.error("No se pudo subir el contrato a X02:", err);
+        if (statusAnexo9) statusAnexo9.textContent = `No se subió a X02: ${err.message}`;
+        mostrarToast(`No se pudo subir el contrato a X02. ${err.message}`, "error");
       } finally {
-        e.target.value = "";
+        if (botonGuardar) botonGuardar.disabled = false;
       }
+
+      if (/\.xlsx?$/i.test(file.name)) {
+        try {
+          const { workbook } = await leerArchivoExcel(file);
+          const sheet = (workbook?.Sheets || []).find(sh => /contrato/i.test(sh.name || ""));
+          if (sheet) {
+            const rows = window.XLSX ? window.XLSX.utils.sheet_to_json(sheet) : [];
+            if (rows.length > 0) {
+              const r = rows[0];
+              const setVal = (k, v) => {
+                const el = document.getElementById("cap-campo-" + k);
+                if (el && v != null && v !== "") el.value = v;
+              };
+              setVal("empresa", r["Proveedor"] || r["Empresa"] || r["Proveedor / Empresa"]);
+              setVal("tipo_contrato", r["Tipo"] || r["Tipo de Contrato"] || r["Tipo Contrato"]);
+              setVal("periodo", r["Periodo"] || r["Periodo Contractual"]);
+              setVal("vencimiento", r["Vencimiento"] || r["Vencimiento Garantia"] || r["Vencimiento Garantía"]);
+              setVal("costo_contrato", r["Costo"] || r["Costo [Bs]"] || r["Costo Contrato"]);
+              if (archivoSubido) mostrarToast("Contrato subido a X02 y datos cargados en el formulario.", "success");
+            } else {
+              mostrarToast("El archivo ya se subió a X02, pero no contiene filas de contrato legibles.", "warning");
+            }
+          } else {
+            mostrarToast("El archivo ya se subió a X02, pero no se encontró una hoja llamada Contrato.", "warning");
+          }
+        } catch (err) {
+          console.warn("No se pudieron leer los datos del Excel; el archivo original ya quedó en X02 si la subida tuvo éxito.", err);
+          if (archivoSubido) mostrarToast("Archivo guardado en X02. No se pudieron extraer sus datos; complete el formulario manualmente.", "warning");
+        }
+      } else if (archivoSubido) {
+        mostrarToast("Archivo original guardado en X02. Complete los datos del formulario y guárdelos para vincularlo al equipo.", "success");
+      }
+      e.target.value = "";
     });
   }
 }
@@ -4322,6 +4349,13 @@ async function guardarAnexoCaptura() {
       datosGuardar = {
         ...datos,
         orden_servicio: datos?.orden_servicio || numeroOrdenDesdeRegistro(opcionesGuardado.id, fechaEvento)
+      };
+    }
+    if (capturaAnexoActiva === "anexo_9") {
+      datosGuardar = {
+        ...datos,
+        archivo_url: form.querySelector("#cap-upload-anexo9-url")?.value || "",
+        archivo_nombre: form.querySelector("#cap-upload-anexo9-nombre")?.value || ""
       };
     }
 
@@ -7918,18 +7952,27 @@ function generarHtmlDocumentosVinculados(eq) {
               <th data-tooltip-title="Periodo Contractual" data-tooltip="Duración o frecuencia de cobertura pactada (Anual, Semestral, etc.).">Periodo</th>
               <th data-tooltip-title="Vencimiento de Garantía" data-tooltip="Fecha límite hasta la cual el servicio o garantía permanece vigente.">Vencimiento Garantía</th>
               <th style="text-align: right;" data-tooltip-title="Costo del Contrato" data-tooltip="Monto en Bolivianos facturado e integrado al Costo Total (CT).">Costo [Bs]</th>
+              <th>Archivo</th>
             </tr>
           </thead>
           <tbody>
-            ${contratos.map(c => `
+            ${contratos.map(c => {
+              const archivoUrl = typeof c.archivo_url === "string" && /^https:\/\/(?:[a-z0-9-]+\.)?x02\.me\/i\//i.test(c.archivo_url)
+                ? c.archivo_url
+                : "";
+              const archivoLink = archivoUrl
+                ? `<a href="${escapeHtml(archivoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.archivo_nombre || "Abrir archivo")}</a>`
+                : "—";
+              return `
               <tr>
                 <td><strong>${c.proveedor || 'Proveedor'}</strong></td>
                 <td>${c.tipo_contrato || 'Preventivo / Correctivo'}</td>
                 <td>${c.periodo || 'Anual'}</td>
                 <td>${c.vencimiento || '—'}</td>
                 <td style="text-align: right; font-weight: 700; color: #0f172a;">Bs. ${(Number(c.costo_contrato) || 0).toLocaleString()}</td>
+                <td>${archivoLink}</td>
               </tr>
-            `).join('')}
+            `}).join('')}
           </tbody>
         </table>
       </div>

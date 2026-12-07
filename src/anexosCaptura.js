@@ -192,6 +192,8 @@ function valorInicial(campo, equipo, registro) {
 export function renderizarFormularioCaptura(clave, equipo, registro = null) {
   const cfg = CAPTURA_ANEXOS.find(a => a.clave === clave);
   if (!cfg) return "";
+  const archivoAnexo9Url = clave === "anexo_9" ? String(registro?.datos?.archivo_url || "") : "";
+  const archivoAnexo9Nombre = clave === "anexo_9" ? String(registro?.datos?.archivo_nombre || "") : "";
 
   const campos = (CAMPOS_CAPTURA[clave] || []).map(campo => {
     const valor = valorInicial(campo, equipo, registro);
@@ -233,12 +235,16 @@ export function renderizarFormularioCaptura(clave, equipo, registro = null) {
         <div class="cap-upload-row" style="margin-bottom: 12px; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc;">
           <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <label class="btn btn-sm" style="cursor: pointer; margin: 0;">
-              Subir contrato (Excel/PDF)
+              Subir contrato a X02
               <input type="file" id="cap-upload-anexo9" accept=".xlsx,.xls,.pdf,.doc,.docx" style="display: none;">
             </label>
-            <span id="cap-upload-anexo9-status" style="font-size: 12px; color: #64748b;">Ningun archivo seleccionado</span>
+            <input type="hidden" name="archivo_url" id="cap-upload-anexo9-url" value="${escaparHtml(archivoAnexo9Url)}">
+            <input type="hidden" name="archivo_nombre" id="cap-upload-anexo9-nombre" value="${escaparHtml(archivoAnexo9Nombre)}">
+            <span id="cap-upload-anexo9-status" style="font-size: 12px; color: #64748b;">${archivoAnexo9Url ? `Archivo vinculado: ${escaparHtml(archivoAnexo9Nombre || "contrato")}` : "Ningún archivo seleccionado"}</span>
+            <a id="cap-upload-anexo9-link" href="${escaparHtml(archivoAnexo9Url)}" target="_blank" rel="noopener noreferrer"
+              style="font-size: 12px; ${archivoAnexo9Url ? "" : "display: none;"}">Abrir archivo</a>
           </div>
-          <small style="display: block; margin-top: 6px; color: #64748b;">Seleccione un contrato de mantenimiento para cargar sus datos en el formulario.</small>
+          <small style="display: block; margin-top: 6px; color: #64748b;">El archivo original se guarda en X02. Si es un Excel compatible, también se intentan cargar sus datos en el formulario. Pulse «Guardar versión con fecha» para vincularlo al equipo.</small>
         </div>
       ` : ""}
       <div class="cap-form-grid">${campos}</div>
