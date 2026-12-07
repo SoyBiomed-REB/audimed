@@ -5394,11 +5394,3 @@ textarea:focus-visible { outline: 2px solid var(--brand, #980433); outline-offse
     font-size: 16px !important; /* prevents iOS zoom */
   }
 }
-'''
-python -c "
-s=open('src/style.css',encoding='utf-8').read()
-css=open('scratch/mobile_css.txt',encoding='utf-8').read()
-s=s+'\n'+css
-open('src/style.css','w',encoding='utf-8').write(s)
-print('appended, new size:', len(s))
-"
