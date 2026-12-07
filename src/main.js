@@ -43,6 +43,7 @@ import {
   guardarEscenarioPagem
 } from "./storage.js";
 import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
+import { borrarFotosQuitadasX02 } from "./x02.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -8087,11 +8088,14 @@ async function leerFotosDeArchivos(fileList) {
 
 /** Persiste el arreglo completo de fotos respetando el orden (la primera es la principal). */
 async function persistirFotosEquipo(eq, fotos, accionAuditoria, mensaje) {
+  const antes = fotosDelEquipo(eq);
   const unicas = [];
   fotos.forEach(foto => {
     if (typeof foto === "string" && foto.startsWith("data:image/") && !unicas.includes(foto)) unicas.push(foto);
   });
 
+  const quitadas = antes.filter(f => !unicas.includes(f));
+  await borrarFotosQuitadasX02(eq, quitadas);
   eq.fotos = unicas;
   eq.foto = unicas[0] || null;
   delete eq.fotoRef;

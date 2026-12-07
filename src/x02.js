@@ -1,4 +1,5 @@
 import { fotosDelEquipo } from "./fotoStorage.js";
+import { leerFotosX02Remotas } from "./sync.js";
 
 const UPLOAD_URL = import.meta.env.VITE_X02_UPLOAD_URL || "https://up.x02.me/api/upload";
 const API_KEY = import.meta.env.VITE_X02_API_KEY || "";
@@ -28,6 +29,62 @@ export async function subirFotoAX02(dataUrl) {
   }
 }
 
+export function claveFotoX02(dataUrl) {
+  let h = 5381;
+  for (let i = 0; i < dataUrl.length; i++) h = ((h << 5) + h + dataUrl.charCodeAt(i)) | 0;
+  return dataUrl.length.toString(36) + "_" + (h >>> 0).toString(36);
+}
+
+function mapaLocal(eq) {
+  return eq.fotosX02 && typeof eq.fotosX02 === "object" && !Array.isArray(eq.fotosX02) ? eq.fotosX02 : {};
+}
+
+/**
+ * Sube a X02 solo las fotos del equipo que aún no tienen URL.
+ * Antes de subir, consulta la URL registrada en Supabase para no duplicar
+ * una foto ya subida desde otro navegador. No borra nada en X02.
+ * Devuelve true si el equipo cambió.
+ */
+export async function sincronizarFotosX02(eq) {
+  const fotos = fotosDelEquipo(eq);
+  if (!fotos.length) return false;
+  const locales = mapaLocal(eq);
+  const remotas = await leerFotosX02Remotas(eq.id);
+  const conocidas = { ...remotas, ...locales };
+  const mapa = {};
+  for (const foto of fotos) {
+    const clave = claveFotoX02(foto);
+    if (mapa[clave]) continue;
+    if (conocidas[clave]) {
+      mapa[clave] = conocidas[clave];
+      continue;
+    }
+    const url = await subirFotoAX02(foto);
+    if (url) mapa[clave] = url;
+  }
+  const formatoAntiguo = Array.isArray(eq.fotosX02) ? eq.fotosX02 : null;
+  const cambio = formatoAntiguo !== null || JSON.stringify(locales) !== JSON.stringify(mapa);
+  if (cambio) {
+    eq.fotosX02 = mapa;
+    eq.fotoX02 = mapa[claveFotoX02(fotos[0])] || null;
+  }
+  return cambio;
+}
+
+/** Borra en X02 las fotos que el usuario quitó explícitamente del equipo. */
+export async function borrarFotosQuitadasX02(eq, quitadas) {
+  const mapa = { ...mapaLocal(eq) };
+  for (const foto of quitadas) {
+    const clave = claveFotoX02(foto);
+    if (mapa[clave]) {
+      await borrarFotoAX02(mapa[clave]);
+      delete mapa[clave];
+    }
+  }
+  eq.fotosX02 = mapa;
+  eq.fotoX02 = Object.values(mapa)[0] || null;
+}
+
 async function descargarFotoX02(url) {
   try {
     const resp = await fetch(url);
@@ -49,8 +106,7 @@ async function descargarFotoX02(url) {
  * (por ejemplo, un equipo subido desde otra computadora). Devuelve true si restauró algo.
  */
 export async function restaurarFotosX02(eq) {
-  const mapaActual = eq.fotosX02 && typeof eq.fotosX02 === "object" && !Array.isArray(eq.fotosX02) ? eq.fotosX02 : {};
-  const urls = Object.values(mapaActual);
+  const urls = Object.values(mapaLocal(eq));
   if (!urls.length) return false;
   const descargadas = [];
   for (const url of urls) {
@@ -81,44 +137,4 @@ export async function borrarFotoAX02(url) {
     console.warn("Error borrando foto en X02:", err);
     return false;
   }
-}
-
-export function claveFotoX02(dataUrl) {
-  let h = 5381;
-  for (let i = 0; i < dataUrl.length; i++) h = ((h << 5) + h + dataUrl.charCodeAt(i)) | 0;
-  return dataUrl.length.toString(36) + "_" + (h >>> 0).toString(36);
-}
-
-/**
- * Sube a X02 solo las fotos del equipo que aún no tienen URL.
- * Las URLs se guardan en eq.fotosX02 (clave = hash de la foto) y las que ya no
- * existen en el equipo se quitan. Devuelve true si el equipo cambió.
- */
-export async function sincronizarFotosX02(eq) {
-  const fotos = fotosDelEquipo(eq);
-  const previas = eq.fotosX02 && typeof eq.fotosX02 === "object" && !Array.isArray(eq.fotosX02) ? eq.fotosX02 : {};
-  const mapa = {};
-  for (const foto of fotos) {
-    const clave = claveFotoX02(foto);
-    if (mapa[clave]) continue;
-    if (previas[clave]) {
-      mapa[clave] = previas[clave];
-      continue;
-    }
-    const url = await subirFotoAX02(foto);
-    if (url) mapa[clave] = url;
-  }
-  const formatoAntiguo = Array.isArray(eq.fotosX02) ? eq.fotosX02 : null;
-  const cambio = formatoAntiguo !== null || JSON.stringify(previas) !== JSON.stringify(mapa);
-  if (cambio) {
-    for (const clave of Object.keys(previas)) {
-      if (!mapa[clave]) await borrarFotoAX02(previas[clave]);
-    }
-    if (formatoAntiguo && fotos.every(f => mapa[claveFotoX02(f)])) {
-      for (const url of formatoAntiguo) await borrarFotoAX02(url);
-    }
-    eq.fotosX02 = mapa;
-    eq.fotoX02 = fotos.length ? mapa[claveFotoX02(fotos[0])] || null : null;
-  }
-  return cambio;
 }

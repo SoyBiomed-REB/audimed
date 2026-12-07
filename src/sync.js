@@ -137,6 +137,17 @@ export async function pullFromCloud(collection) {
   }
 }
 
+export async function leerFotosX02Remotas(id) {
+  if (!ready || !supabase) return {};
+  try {
+    const { data } = await supabase.from("equipos").select("datos").eq("id", String(id)).maybeSingle();
+    const mapa = data?.datos?.fotosX02;
+    return mapa && typeof mapa === "object" && !Array.isArray(mapa) ? mapa : {};
+  } catch (_) {
+    return {};
+  }
+}
+
 async function huella(collection) {
   const { count } = await supabase.from(collection).select("id", { count: "exact", head: true });
   const { data } = await supabase
