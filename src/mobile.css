@@ -1,5 +1,9 @@
 /* Ajustes para celulares. Solo aplica en pantallas angostas; el escritorio no cambia. */
 
+.topbar-icon {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .app-global-topbar {
     border-top-width: 2px;
@@ -18,9 +22,9 @@
 
   .topbar-right {
     width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 6px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
   }
 
   .topbar-right > * {
@@ -36,9 +40,81 @@
   .topbar-right .btn-topbar-panel,
   .topbar-right .btn-topbar-verificar,
   .topbar-right .btn-user-logout {
-    font-size: 12px;
-    padding: 6px 8px;
-    min-height: 36px;
+    box-sizing: border-box;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px;
+    min-height: 42px;
+    padding: 0 !important;
+    flex: 0 0 42px;
+    justify-content: center;
+    font-size: 0;
+    border-radius: 12px;
+  }
+
+  .topbar-right .btn-topbar-help > span:nth-child(2),
+  .topbar-right .btn-topbar-panel > span,
+  .topbar-right .btn-topbar-verificar > span,
+  .topbar-right .btn-user-logout > span {
+    display: none;
+  }
+
+  .topbar-right .btn-topbar-help > span:first-child {
+    display: inline-flex;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .topbar-icon {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+
+  .user-profile-capsule {
+    box-sizing: border-box;
+    width: 42px;
+    min-width: 42px;
+    max-width: 42px;
+    height: 42px;
+    padding: 0;
+    flex: 0 0 42px;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  .user-profile-capsule .user-capsule-details {
+    display: none;
+  }
+
+  .user-profile-capsule .user-capsule-avatar {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+  }
+
+  #bottom-btn-brand {
+    box-sizing: border-box;
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 68px !important;
+    height: 68px !important;
+    min-height: 68px !important;
+    max-height: 68px !important;
+    flex: 0 0 68px;
+    aspect-ratio: 1 / 1;
+    padding: 0 !important;
+    border-radius: 50% !important;
+  }
+
+  #bottom-btn-brand .bottom-tab-brand-img {
+    width: 54px;
+    height: 54px;
+    max-width: 54px;
+    flex: 0 0 54px;
+    border-radius: 50%;
   }
 
   .user-profile-capsule {
