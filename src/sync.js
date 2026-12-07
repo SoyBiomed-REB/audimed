@@ -36,16 +36,10 @@ export async function initSupabase() {
 export async function pushToCloud(collection, data) {
   if (!ready || !supabase) return { ok: false, error: "No conectado" };
   try {
-    // Borrar datos anteriores
-    await supabase.from(collection).delete().neq("id", 0);
-    // Insertar nuevos
-    if (Array.isArray(data) && data.length > 0) {
-      const { error } = await supabase.from(collection).insert(data);
-      if (error) throw error;
-    } else if (data && typeof data === "object" && !Array.isArray(data)) {
-      const { error } = await supabase.from(collection).insert(data);
-      if (error) throw error;
-    }
+    const rows = Array.isArray(data) ? data : [data];
+    if (rows.length === 0) return { ok: true };
+    const { error } = await supabase.from(collection).upsert(rows, { onConflict: "id" });
+    if (error) throw error;
     return { ok: true };
   } catch (err) {
     console.error("pushToCloud error:", err);
@@ -90,6 +84,9 @@ export async function sincronizarTodo() {
   try {
     // Cargar equipos
     const equiposRes = await pullFromCloud("equipos");
+    if (equiposRes.ok && equiposRes.data.length === 0) {
+      await subirInventarioLocal();
+    }
     if (equiposRes.ok && Array.isArray(equiposRes.data) && equiposRes.data.length > 0) {
       localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
       if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
@@ -145,6 +142,19 @@ export async function initSync() {
 
 export function getSyncStatus() {
   return { ready, connected: ready };
+}
+
+export async function subirInventarioLocal() {
+  if (!ready) return { ok: false, error: "No conectado" };
+  let equipos = [];
+  try { equipos = JSON.parse(localStorage.getItem("biomed_reb_equipos") || "[]"); } catch (_) {}
+  if (!Array.isArray(equipos) || equipos.length === 0) return { ok: true, count: 0 };
+  const lote = 200;
+  for (let i = 0; i < equipos.length; i += lote) {
+    const res = await pushToCloud("equipos", equipos.slice(i, i + lote));
+    if (!res.ok) return res;
+  }
+  return { ok: true, count: equipos.length };
 }
 
 // ---------- Stubs para compatibilidad ----------

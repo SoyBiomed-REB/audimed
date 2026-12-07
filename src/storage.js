@@ -514,13 +514,9 @@ export async function safeGuardarEquiposEnLocalStorage(list) {
 
   marcarCambioLocal();
   await guardarEnBackendServer({ equipos: persistidos });
-  // Sincronizar con Firebase si está habilitado
   try {
     const sync = await import("./sync.js");
-    const cfg = sync.getSyncConfig ? sync.getSyncConfig() : null;
-    if (cfg && (cfg.mode === "cloud" || cfg.mode === "hybrid")) {
-      await sync.pushToCloud("equipos", persistidos);
-    }
+    await sync.pushToCloud("equipos", persistidos);
   } catch (_) {}
   notificarCambioPersistencia("equipos");
   return true;
@@ -831,10 +827,7 @@ export async function saveEvaluacionReb(evaluacion) {
   await guardarEnBackendServer({ evaluaciones: evals });
   try {
     const sync = await import("./sync.js");
-    const cfg = sync.getSyncConfig ? sync.getSyncConfig() : null;
-    if (cfg && (cfg.mode === "cloud" || cfg.mode === "hybrid")) {
-      await sync.pushToCloud("evaluaciones", evals);
-    }
+    await sync.pushToCloud("evaluaciones", evals);
   } catch (_) {}
 
   if (evaluacion.equipo_id) {
@@ -1045,10 +1038,7 @@ export async function saveAnexos(anexos) {
   guardarEnBackendServer({ anexos });
   try {
     const sync = await import("./sync.js");
-    const cfg = sync.getSyncConfig ? sync.getSyncConfig() : null;
-    if (cfg && (cfg.mode === "cloud" || cfg.mode === "hybrid")) {
-      await sync.pushToCloud("anexos", anexos);
-    }
+    await sync.pushToCloud("anexos", anexos);
   } catch (_) {}
 }
 

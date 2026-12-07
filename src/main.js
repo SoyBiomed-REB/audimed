@@ -8297,9 +8297,9 @@ import("./sync.js").then((sync) => {
     const st = sync.getSyncStatus();
     const el = document.getElementById("sync-status");
     if (el) {
-      const sbStatus = st.supabaseReady ? "conectado" : "desconectado";
+      const sbStatus = st.ready ? "conectado" : "desconectado";
       el.textContent = `Estado: supabase=${sbStatus}`;
-      el.style.color = st.supabaseReady ? "#15803d" : "#b45309";
+      el.style.color = st.ready ? "#15803d" : "#b45309";
     }
   }
 
