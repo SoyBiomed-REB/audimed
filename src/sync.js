@@ -10,6 +10,7 @@ const SUPABASE_KEY = "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6";
 const LOTE = 200;
 const PAGINA = 1000;
 const INTERVALO_SONDEO = 15000;
+const ESPERA_REFRESCO = 1500;
 const EVENTO_REMOTO = "audimed:datos-remotos";
 
 const TABLAS = {
@@ -23,6 +24,8 @@ let supabase = null;
 let ready = false;
 let suscrito = false;
 let huellas = {};
+let enviados = {};
+let esperas = {};
 
 export async function initSupabase() {
   if (supabase) return { ok: true };
@@ -70,15 +73,23 @@ function canonico(v) {
   return JSON.stringify(v) ?? "null";
 }
 
+function registroEnviados(collection) {
+  if (!enviados[collection]) enviados[collection] = new Map();
+  return enviados[collection];
+}
+
 export async function pushToCloud(collection, data) {
   if (!ready || !supabase) return { ok: false, error: "No conectado" };
   try {
-    const filas = aFilas(collection, data);
-    for (let i = 0; i < filas.length; i += LOTE) {
-      const { error } = await supabase.from(collection).upsert(filas.slice(i, i + LOTE), { onConflict: "id" });
+    const mapa = registroEnviados(collection);
+    const cambiadas = aFilas(collection, data).filter(f => mapa.get(f.id) !== canonico(f.datos));
+    for (let i = 0; i < cambiadas.length; i += LOTE) {
+      const lote = cambiadas.slice(i, i + LOTE);
+      const { error } = await supabase.from(collection).upsert(lote, { onConflict: "id" });
       if (error) throw error;
+      lote.forEach(f => mapa.set(f.id, canonico(f.datos)));
     }
-    return { ok: true };
+    return { ok: true, enviadas: cambiadas.length };
   } catch (err) {
     console.error("pushToCloud error:", err);
     return { ok: false, error: err?.message };
@@ -93,6 +104,7 @@ export async function deleteFromCloud(collection, ids) {
       const { error } = await supabase.from(collection).delete().in("id", lista.slice(i, i + LOTE));
       if (error) throw error;
     }
+    lista.forEach(id => registroEnviados(collection).delete(id));
     return { ok: true };
   } catch (err) {
     console.error("deleteFromCloud error:", err);
@@ -104,16 +116,20 @@ export async function pullFromCloud(collection) {
   if (!ready || !supabase) return { ok: false, error: "No conectado", data: null };
   try {
     const filas = [];
-    for (let desde = 0; ; desde += PAGINA) {
-      const { data, error } = await supabase
-        .from(collection)
-        .select("id, datos")
-        .order("id")
-        .range(desde, desde + PAGINA - 1);
+    let ultimo = null;
+    while (true) {
+      let consulta = supabase.from(collection).select("id, datos").order("id").limit(PAGINA);
+      if (ultimo !== null) consulta = consulta.gt("id", ultimo);
+      const { data, error } = await consulta;
       if (error) throw error;
-      filas.push(...(data || []));
-      if (!data || data.length < PAGINA) break;
+      if (!data || data.length === 0) break;
+      filas.push(...data);
+      ultimo = data[data.length - 1].id;
+      if (data.length < PAGINA) break;
     }
+    const mapa = new Map();
+    filas.forEach(f => mapa.set(f.id, canonico(f.datos)));
+    enviados[collection] = mapa;
     return { ok: true, data: desdeFilas(collection, filas) };
   } catch (err) {
     console.error("pullFromCloud error:", err);
@@ -185,13 +201,20 @@ async function refrescarColeccion(collection) {
   return guardarLocal(collection, res.data);
 }
 
+function refrescarEspaciado(collection) {
+  clearTimeout(esperas[collection]);
+  esperas[collection] = setTimeout(async () => {
+    try {
+      if (await refrescarColeccion(collection)) avisarCambios([collection]);
+    } catch (_) {}
+  }, ESPERA_REFRESCO);
+}
+
 function suscribirCambios() {
   for (const collection of Object.keys(TABLAS)) {
     const channel = supabase.channel(`${collection}_rt_${Date.now()}`);
-    channel.on("postgres_changes", { event: "*", schema: "public", table: collection }, async () => {
-      try {
-        if (await refrescarColeccion(collection)) avisarCambios([collection]);
-      } catch (_) {}
+    channel.on("postgres_changes", { event: "*", schema: "public", table: collection }, () => {
+      refrescarEspaciado(collection);
     });
     channel.subscribe(estado => {
       if (estado === "CHANNEL_ERROR" || estado === "TIMED_OUT") {
