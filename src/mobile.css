@@ -1,0 +1,75 @@
+/* Ajustes para celulares. Solo aplica en pantallas angostas; el escritorio no cambia. */
+
+@media (max-width: 720px) {
+  .app-global-topbar {
+    border-top-width: 2px;
+  }
+
+  .topbar-inner {
+    height: auto;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topbar-left {
+    width: 100%;
+  }
+
+  .topbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .topbar-right > * {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .topbar-divider {
+    display: none;
+  }
+
+  .topbar-right .btn-topbar-help,
+  .topbar-right .btn-topbar-panel,
+  .topbar-right .btn-topbar-verificar,
+  .topbar-right .btn-user-logout {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+
+  .user-profile-capsule {
+    max-width: 100%;
+  }
+
+  .table-responsive {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .inventario-layout-wrapper {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .inventario-areas-sidebar {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .inventario-catalogo-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
