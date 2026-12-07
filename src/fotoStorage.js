@@ -210,6 +210,18 @@ export function fotosDelEquipo(equipo) {
   return fotos;
 }
 
+/** Quita de todos los espacios del equipo las fotos y referencias que no estén en `conservar`. */
+export function quitarFotosFuera(equipo, conservar) {
+  for (const slot of slotsFotos(equipo)) {
+    if (slot.esReferencia) {
+      delete slot.objeto[slot.clave];
+      continue;
+    }
+    const valor = slot.objeto[slot.clave];
+    if (esDataUrlImagen(valor) && !conservar.includes(valor)) slot.objeto[slot.clave] = null;
+  }
+}
+
 /** Primera foto subida: la que se usa en ficha técnica, Anexo 5 y reportes. */
 export function fotoPrincipalEquipo(equipo) {
   return fotosDelEquipo(equipo)[0] || null;

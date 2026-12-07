@@ -42,7 +42,7 @@ import {
   getEscenariosPagem,
   guardarEscenarioPagem
 } from "./storage.js";
-import { comprimirImagen, fotosDelEquipo } from "./fotoStorage.js";
+import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -8085,34 +8085,6 @@ async function leerFotosDeArchivos(fileList) {
   return fotos;
 }
 
-/** Sube una imagen (data URL) a X02 y devuelve la URL pública. */
-async function subirFotoAX02(dataUrl) {
-  if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
-  try {
-    const blob = await (await fetch(dataUrl)).blob();
-    const form = new FormData();
-    form.append("image", blob, "foto.png");
-    const x02Url = import.meta.env.VITE_X02_UPLOAD_URL || "https://up.x02.me/api/upload";
-    const x02Key = import.meta.env.VITE_X02_API_KEY || "";
-    const resp = await fetch(x02Url, {
-      method: "POST",
-      headers: x02Key ? { "X-API-Key": x02Key } : {},
-      body: form
-    });
-    if (!resp.ok) return null;
-    const text = await resp.text();
-    try {
-      const json = JSON.parse(text);
-      return json?.data?.url || json.url || json.link || json.image || null;
-    } catch (_) {
-      return text.trim() || null;
-    }
-  } catch (err) {
-    console.warn("Error subiendo foto a X02:", err);
-    return null;
-  }
-}
-
 /** Persiste el arreglo completo de fotos respetando el orden (la primera es la principal). */
 async function persistirFotosEquipo(eq, fotos, accionAuditoria, mensaje) {
   const unicas = [];
@@ -8123,6 +8095,7 @@ async function persistirFotosEquipo(eq, fotos, accionAuditoria, mensaje) {
   eq.fotos = unicas;
   eq.foto = unicas[0] || null;
   delete eq.fotoRef;
+  quitarFotosFuera(eq, unicas);
   if (!eq.documentos_vinculados) eq.documentos_vinculados = {};
   if (eq.documentos_vinculados.ficha_tecnica) {
     eq.documentos_vinculados.ficha_tecnica.foto = null;
@@ -8135,27 +8108,7 @@ async function persistirFotosEquipo(eq, fotos, accionAuditoria, mensaje) {
     return false;
   }
 
-  // Subir cada foto a X02 y guardar las URLs remotas
-  try {
-    const urls = [];
-    for (const dataUrl of unicas) {
-      const url = await subirFotoAX02(dataUrl);
-      if (url) urls.push(url);
-    }
-    if (urls.length) {
-      eq.fotosX02 = urls;
-      eq.fotoX02 = urls[0] || null;
-      await saveEquipo(eq);
-    }
-    if (urls.length === unicas.length) {
-      mostrarToast(mensaje + " (subidas a X02: " + urls.length + ")");
-    } else {
-      mostrarToast(`${mensaje}. Solo se subieron ${urls.length} de ${unicas.length} fotos a X02; revise la conexión o la clave de X02.`, "warning");
-    }
-  } catch (err) {
-    console.warn("No se pudieron subir las fotos a X02:", err);
-    mostrarToast(mensaje);
-  }
+  mostrarToast(mensaje);
 
   await hidratarFotosEquipos();
   verDetalleEquipo(eq.id);

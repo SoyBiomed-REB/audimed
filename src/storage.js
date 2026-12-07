@@ -250,6 +250,7 @@ export async function hidratarFotosEquipos() {
   await hidratarEquipos(lista);
   _equiposMemoryCache = lista;
   _fotosHidratadas = true;
+  subirFotosX02Pendientes();
   try {
     localStorage.setItem(STORAGE_KEY_EQUIPOS, JSON.stringify(await prepararEquiposParaPersistencia(lista)));
   } catch (err) {
@@ -469,6 +470,37 @@ export function getEquipoById(id) {
   return list.find(e => String(e.id).trim() === idStr || (e.codigo_patrimonial && String(e.codigo_patrimonial).trim() === idStr)) || null;
 }
 
+let x02Trabajando = false;
+let x02Repetir = false;
+
+function subirFotosX02Pendientes() {
+  if (x02Trabajando) {
+    x02Repetir = true;
+    return;
+  }
+  x02Trabajando = true;
+  (async () => {
+    try {
+      const { sincronizarFotosX02 } = await import("./x02.js");
+      do {
+        x02Repetir = false;
+        const lista = getEquipos();
+        let cambio = false;
+        for (const eq of lista) {
+          try {
+            if (await sincronizarFotosX02(eq)) cambio = true;
+          } catch (_) {}
+        }
+        if (cambio) await safeGuardarEquiposEnLocalStorage(lista);
+      } while (x02Repetir);
+    } catch (err) {
+      console.warn("Error al subir fotos a X02:", err);
+    } finally {
+      x02Trabajando = false;
+    }
+  })();
+}
+
 export async function safeGuardarEquiposEnLocalStorage(list) {
   _equiposMemoryCache = list;
 
@@ -519,6 +551,7 @@ export async function safeGuardarEquiposEnLocalStorage(list) {
     await sync.pushToCloud("equipos", persistidos);
   } catch (_) {}
   notificarCambioPersistencia("equipos");
+  subirFotosX02Pendientes();
   return true;
 }
 
