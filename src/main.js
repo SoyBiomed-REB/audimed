@@ -2192,7 +2192,7 @@ const COEFICIENTE_DEPRECIACION_EQUIPOS = 0.125;
  */
 function calcularValorDepreciadoEquipo(eq, fechaReferencia = new Date()) {
   const costo = parsearCostoMoneda(eq?.costo_adquisicion);
-  if (!(costo > 0)) return { costo: 0, depreciacionAnual: 0, anios: 0, valor: 0, fuente: "sin costo registrado" };
+  if (!(costo > 0)) return { costo: 0, depreciacionAnual: 0, anios: 0, valor: null, fuente: "sin costo registrado" };
 
   let anios = null;
   let fuente = "";
@@ -2226,7 +2226,7 @@ function calcularValorDepreciadoEquipo(eq, fechaReferencia = new Date()) {
   }
 
   const depreciacionAnual = costo * COEFICIENTE_DEPRECIACION_EQUIPOS;
-  const valor = Math.max(0, costo - depreciacionAnual * anios);
+  const valor = Math.max(1, costo - depreciacionAnual * anios);
   return {
     costo,
     depreciacionAnual: Math.round(depreciacionAnual * 100) / 100,
@@ -2378,7 +2378,7 @@ export function cargarInventario(options = {}) {
       const erDisplay = `${antER} años`;
       const costoNum = parsearCostoMoneda(eq.costo_adquisicion);
       const depreciacionCA = calcularValorDepreciadoEquipo(eq);
-      const ayudaDepreciacion = `Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. Valor neto contable estimado; no es una tasación de mercado.`;
+      const ayudaDepreciacion = `Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. Si el cálculo llega a cero, se muestra un mínimo de Bs. 1. No es una tasación de mercado.`;
       const codDisplay = eq.codigo_institucional || eq.codigo_patrimonial || eq.codigo_biomedico || eq.codigo || "S/C";
       const marcaDisplay = eq.fabricante || eq.marca || eq.empresa_proveedora || "";
       const modeloDisplay = eq.modelo || "";
@@ -2423,7 +2423,7 @@ export function cargarInventario(options = {}) {
           <td>
             <span style="display: block;">Bs. ${costoNum.toLocaleString("es-BO")}</span>
             <small title="${ayudaDepreciacion}" style="display: block; margin-top: 3px; color: #64748b; font-size: 10.5px; white-space: nowrap;">
-              Valor actual est.: Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              Valor actual est.: ${depreciacionCA.valor == null ? "N/D" : `Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
             </small>
           </td>
           <td>${erDisplay}</td>
@@ -5357,8 +5357,8 @@ export function verDetalleEquipo(id) {
           <span class="detail-kpi-label" data-tooltip-badge data-tooltip-title="Costo Adquisición (CA)" data-tooltip="Precio patrimonial registrado en Bolivianos [Bs] del equipo médico.">Costo Adquisición (CA)</span>
           <strong class="detail-kpi-value" style="color: var(--primary);">Bs. ${costoNum.toLocaleString()}</strong>
           <span class="detail-kpi-sub">Costo original registrado</span>
-          <span class="detail-kpi-sub" title="Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. No equivale al valor de mercado.">
-            Valor actual estimado: Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <span class="detail-kpi-sub" title="Estimación lineal: 12,5% anual durante ${depreciacionCA.anios} año(s), tomando como base ${depreciacionCA.fuente}. Se aplica un mínimo de Bs. 1. No equivale al valor de mercado.">
+            Valor actual estimado: ${depreciacionCA.valor == null ? "N/D" : `Bs. ${depreciacionCA.valor.toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           </span>
         </div>
         <div class="detail-kpi-item" data-tooltip-title="Antigüedad (ER) vs Vida Útil (EV)" data-tooltip="Compara los años reales transcurridos desde la fabricación/instalación frente a la esperanza de vida normativa (${pctVidaUtil}% transcurrida).">
