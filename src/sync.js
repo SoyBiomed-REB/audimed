@@ -1,20 +1,25 @@
 /**
  * Sincronizacion en tiempo real con Supabase.
- * Mantiene localStorage como cache local.
+ * localStorage sigue como cache local; los datos compartidos viven en Supabase.
+ * Cada registro se guarda en una fila { id, datos }, donde datos es el registro completo.
  */
 import { createClient } from "@supabase/supabase-js";
 
 const SUPABASE_URL = "https://isvyrbhfdfeonxfsqrvn.supabase.co";
 const SUPABASE_KEY = "sb_publishable_94dZIiPWVqTfyhxaOKzp3A_cUAfPWb6";
+const LOTE = 200;
+const PAGINA = 1000;
+
+const TABLAS = {
+  equipos: { clave: "biomed_reb_equipos", esLista: true },
+  evaluaciones: { clave: "biomed_reb_evaluaciones", esLista: true },
+  anexos: { clave: "biomed_reb_anexos", esLista: false },
+};
 
 let supabase = null;
 let ready = false;
-let listeners = [];
+let suscrito = false;
 
-export function onSyncChange(cb) { listeners.push(cb); }
-function notify(state) { listeners.forEach(cb => { try { cb(state); } catch (_) {} }); }
-
-// ---------- Inicializar Supabase ----------
 export async function initSupabase() {
   if (supabase) return { ok: true };
   try {
@@ -23,7 +28,6 @@ export async function initSupabase() {
       realtime: { params: { eventsPerSecond: 10 } }
     });
     ready = true;
-    notify({ ready: true });
     return { ok: true };
   } catch (err) {
     ready = false;
@@ -32,14 +36,34 @@ export async function initSupabase() {
   }
 }
 
-// ---------- Push (guardar) ----------
+function aFilas(collection, data) {
+  if (collection === "anexos") {
+    if (!data || typeof data !== "object") return [];
+    return Object.entries(data).map(([tipo, valor]) => ({ id: tipo, datos: valor }));
+  }
+  const lista = Array.isArray(data) ? data : [data];
+  return lista
+    .filter(r => r)
+    .map((r, i) => ({ id: String(r.id ?? `${r.equipo_id ?? "x"}-${i}`), datos: r }));
+}
+
+function desdeFilas(collection, filas) {
+  if (collection === "anexos") {
+    const obj = {};
+    filas.forEach(f => { obj[f.id] = f.datos; });
+    return obj;
+  }
+  return filas.map(f => f.datos);
+}
+
 export async function pushToCloud(collection, data) {
   if (!ready || !supabase) return { ok: false, error: "No conectado" };
   try {
-    const rows = Array.isArray(data) ? data : [data];
-    if (rows.length === 0) return { ok: true };
-    const { error } = await supabase.from(collection).upsert(rows, { onConflict: "id" });
-    if (error) throw error;
+    const filas = aFilas(collection, data);
+    for (let i = 0; i < filas.length; i += LOTE) {
+      const { error } = await supabase.from(collection).upsert(filas.slice(i, i + LOTE), { onConflict: "id" });
+      if (error) throw error;
+    }
     return { ok: true };
   } catch (err) {
     console.error("pushToCloud error:", err);
@@ -47,24 +71,30 @@ export async function pushToCloud(collection, data) {
   }
 }
 
-// ---------- Pull (cargar) ----------
 export async function pullFromCloud(collection) {
   if (!ready || !supabase) return { ok: false, error: "No conectado", data: null };
   try {
-    const { data, error } = await supabase.from(collection).select("*");
-    if (error) throw error;
-    return { ok: true, data: data || [] };
+    const filas = [];
+    for (let desde = 0; ; desde += PAGINA) {
+      const { data, error } = await supabase
+        .from(collection)
+        .select("id, datos")
+        .order("id")
+        .range(desde, desde + PAGINA - 1);
+      if (error) throw error;
+      filas.push(...(data || []));
+      if (!data || data.length < PAGINA) break;
+    }
+    return { ok: true, data: desdeFilas(collection, filas) };
   } catch (err) {
     console.error("pullFromCloud error:", err);
     return { ok: false, error: err?.message, data: null };
   }
 }
 
-// ---------- Escuchar cambios en tiempo real ----------
 export function listenCloud(collection, callback) {
   if (!ready || !supabase) return () => {};
-  const channelName = collection + "_rt_" + Date.now();
-  const channel = supabase.channel(channelName);
+  const channel = supabase.channel(`${collection}_rt_${Date.now()}`);
   channel.on("postgres_changes", { event: "*", schema: "public", table: collection }, () => {
     pullFromCloud(collection).then(res => {
       if (res.ok) callback(res.data);
@@ -76,53 +106,54 @@ export function listenCloud(collection, callback) {
   };
 }
 
-// ---------- Sincronización completa ----------
+function leerLocal(collection) {
+  const { clave, esLista } = TABLAS[collection];
+  try {
+    return JSON.parse(localStorage.getItem(clave) || (esLista ? "[]" : "{}"));
+  } catch (_) {
+    return esLista ? [] : {};
+  }
+}
+
+function estaVacio(valor) {
+  return Array.isArray(valor) ? valor.length === 0 : !valor || Object.keys(valor).length === 0;
+}
+
+function guardarLocal(collection, valor) {
+  localStorage.setItem(TABLAS[collection].clave, JSON.stringify(valor));
+  if (collection === "equipos" && typeof window !== "undefined") {
+    try { window.invalidarCacheEquipos?.(); } catch (_) {}
+    try { window.cargarInventario?.({ soloTabla: true }); } catch (_) {}
+  }
+}
+
+async function sincronizarColeccion(collection) {
+  const res = await pullFromCloud(collection);
+  if (!res.ok) throw new Error(res.error || `No se pudo leer ${collection}`);
+  if (estaVacio(res.data)) {
+    const local = leerLocal(collection);
+    if (!estaVacio(local)) {
+      const subida = await pushToCloud(collection, local);
+      if (!subida.ok) throw new Error(subida.error);
+    }
+    return;
+  }
+  guardarLocal(collection, res.data);
+}
+
 export async function sincronizarTodo() {
   if (!ready) await initSupabase();
   if (!ready) return { ok: false, error: "No conectado a Supabase" };
-
   try {
-    // Cargar equipos
-    const equiposRes = await pullFromCloud("equipos");
-    if (equiposRes.ok && equiposRes.data.length === 0) {
-      await subirInventarioLocal();
+    for (const collection of Object.keys(TABLAS)) {
+      await sincronizarColeccion(collection);
     }
-    if (equiposRes.ok && Array.isArray(equiposRes.data) && equiposRes.data.length > 0) {
-      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equiposRes.data));
-      if (typeof window !== "undefined" && typeof window.invalidarCacheEquipos === "function") {
-        try { window.invalidarCacheEquipos(); } catch (_) {}
-      }
-      if (typeof window !== "undefined" && typeof window.cargarInventario === "function") {
-        try { window.cargarInventario({ soloTabla: true }); } catch (_) {}
+    if (!suscrito) {
+      suscrito = true;
+      for (const collection of Object.keys(TABLAS)) {
+        listenCloud(collection, data => guardarLocal(collection, data));
       }
     }
-
-    // Cargar evaluaciones
-    const evalsRes = await pullFromCloud("evaluaciones");
-    if (evalsRes.ok && Array.isArray(evalsRes.data) && evalsRes.data.length > 0) {
-      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evalsRes.data));
-    }
-
-    // Cargar anexos
-    const anexosRes = await pullFromCloud("anexos");
-    if (anexosRes.ok && Array.isArray(anexosRes.data) && anexosRes.data.length > 0) {
-      const anexosObj = {};
-      anexosRes.data.forEach(a => { if (a.tipo_anexo) anexosObj[a.tipo_anexo] = a; });
-      if (Object.keys(anexosObj).length) localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexosObj));
-    }
-
-    // Escuchar cambios en tiempo real
-    const unsubEquipos = listenCloud("equipos", (data) => {
-      if (Array.isArray(data) && data.length > 0) {
-        localStorage.setItem("biomed_reb_equipos", JSON.stringify(data));
-        if (typeof window !== "undefined" && typeof window.cargarInventario === "function") {
-          try { window.cargarInventario({ soloTabla: true }); } catch (_) {}
-        }
-        notify({ ready: true, remoteUpdate: true });
-      }
-    });
-
-    notify({ ready: true, synced: true });
     return { ok: true };
   } catch (err) {
     console.error("sincronizarTodo error:", err);
@@ -130,37 +161,12 @@ export async function sincronizarTodo() {
   }
 }
 
-// ---------- Inicialización ----------
 export async function initSync() {
   await initSupabase();
-  if (ready) {
-    await sincronizarTodo();
-  }
-  notify({ ready });
-  return { ok: true, ready };
+  if (ready) await sincronizarTodo();
+  return { ok: ready, ready };
 }
 
 export function getSyncStatus() {
   return { ready, connected: ready };
 }
-
-export async function subirInventarioLocal() {
-  if (!ready) return { ok: false, error: "No conectado" };
-  let equipos = [];
-  try { equipos = JSON.parse(localStorage.getItem("biomed_reb_equipos") || "[]"); } catch (_) {}
-  if (!Array.isArray(equipos) || equipos.length === 0) return { ok: true, count: 0 };
-  const lote = 200;
-  for (let i = 0; i < equipos.length; i += lote) {
-    const res = await pushToCloud("equipos", equipos.slice(i, i + lote));
-    if (!res.ok) return res;
-  }
-  return { ok: true, count: equipos.length };
-}
-
-// ---------- Stubs para compatibilidad ----------
-export function getHospitales() { return []; }
-export async function agregarHospital() { return { ok: false, error: "No disponible." }; }
-export async function seleccionarHospital() { return { ok: false, error: "No disponible." }; }
-export function getSyncConfig() { return { supabaseConfig: { url: SUPABASE_URL, anonKey: SUPABASE_KEY } }; }
-export async function setSyncConfig() { return { ok: true }; }
-export async function autoConnectPeer() { await initSync(); return { ok: true, ready }; }
