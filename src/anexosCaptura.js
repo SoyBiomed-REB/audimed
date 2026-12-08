@@ -132,6 +132,12 @@ function escaparHtml(valor) {
     .replace(/'/g, "&#39;");
 }
 
+function urlX02Segura(valor) {
+  return typeof valor === "string" && /^https:\/\/(?:[a-z0-9-]+\.)?x02\.me\/i\/[^\s"'<>]+$/i.test(valor)
+    ? valor
+    : "";
+}
+
 export function fechaCaptura(valor) {
   return normalizarFechaISO(valor, { modoFecha: true }) || new Date().toISOString().slice(0, 10);
 }
@@ -192,8 +198,8 @@ function valorInicial(campo, equipo, registro) {
 export function renderizarFormularioCaptura(clave, equipo, registro = null) {
   const cfg = CAPTURA_ANEXOS.find(a => a.clave === clave);
   if (!cfg) return "";
-  const archivoAnexo9Url = clave === "anexo_9" ? String(registro?.datos?.archivo_url || "") : "";
-  const archivoAnexo9Nombre = clave === "anexo_9" ? String(registro?.datos?.archivo_nombre || "") : "";
+  const archivoAdjuntoUrl = urlX02Segura(registro?.datos?.archivo_url || "");
+  const archivoAdjuntoNombre = String(registro?.datos?.archivo_nombre || "");
 
   const campos = (CAMPOS_CAPTURA[clave] || []).map(campo => {
     const valor = valorInicial(campo, equipo, registro);
@@ -231,22 +237,23 @@ export function renderizarFormularioCaptura(clave, equipo, registro = null) {
     <form id="form-captura-anexo" class="cap-form" data-anexo="${clave}">
       <input type="hidden" name="_registroId" value="${escaparHtml(registro?.id || "")}">
       <input type="hidden" name="_equipoId" value="${escaparHtml(equipo?.id || "")}">
-      ${clave === "anexo_9" ? `
-        <div class="cap-upload-row" style="margin-bottom: 12px; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc;">
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <label class="btn btn-sm" style="cursor: pointer; margin: 0;">
-              Subir contrato a X02
-              <input type="file" id="cap-upload-anexo9" accept=".xlsx,.xls,.pdf,.doc,.docx" style="display: none;">
-            </label>
-            <input type="hidden" name="archivo_url" id="cap-upload-anexo9-url" value="${escaparHtml(archivoAnexo9Url)}">
-            <input type="hidden" name="archivo_nombre" id="cap-upload-anexo9-nombre" value="${escaparHtml(archivoAnexo9Nombre)}">
-            <span id="cap-upload-anexo9-status" style="font-size: 12px; color: #64748b;">${archivoAnexo9Url ? `Archivo vinculado: ${escaparHtml(archivoAnexo9Nombre || "contrato")}` : "Ningún archivo seleccionado"}</span>
-            <a id="cap-upload-anexo9-link" href="${escaparHtml(archivoAnexo9Url)}" target="_blank" rel="noopener noreferrer"
-              style="font-size: 12px; ${archivoAnexo9Url ? "" : "display: none;"}">Abrir archivo</a>
-          </div>
-          <small style="display: block; margin-top: 6px; color: #64748b;">El archivo original se guarda en X02. Si es un Excel compatible, también se intentan cargar sus datos en el formulario. Pulse «Guardar versión con fecha» para vincularlo al equipo.</small>
+      <div class="cap-upload-row" style="margin-bottom: 12px; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <label class="btn btn-sm" style="cursor: pointer; margin: 0;">
+            Adjuntar respaldo a X02
+            <input type="file" id="cap-upload-adjunto" accept=".pdf,.xlsx,.xls,.doc,.docx,.odt,.jpg,.jpeg,.png,.webp" style="display: none;">
+          </label>
+          <input type="hidden" name="archivo_url" id="cap-upload-adjunto-url" value="${escaparHtml(archivoAdjuntoUrl)}">
+          <input type="hidden" name="archivo_nombre" id="cap-upload-adjunto-nombre" value="${escaparHtml(archivoAdjuntoNombre)}">
+          <span id="cap-upload-adjunto-status" style="font-size: 12px; color: #64748b;">${archivoAdjuntoUrl ? `Archivo vinculado: ${escaparHtml(archivoAdjuntoNombre || "respaldo")}` : "Ningún archivo seleccionado"}</span>
+          <a id="cap-upload-adjunto-link" href="${escaparHtml(archivoAdjuntoUrl)}" target="_blank" rel="noopener noreferrer"
+            style="font-size: 12px; ${archivoAdjuntoUrl ? "" : "display: none;"}">Abrir archivo</a>
         </div>
-      ` : ""}
+        <small style="display: block; margin-top: 6px; color: #64748b;">
+          El archivo original se guarda en X02. Pulse «Guardar versión con fecha» para vincularlo a este registro y al equipo.
+          ${clave === "anexo_9" ? " Si es un Excel compatible, también se intentan cargar sus datos en el formulario." : ""}
+        </small>
+      </div>
       <div class="cap-form-grid">${campos}</div>
       <div class="cap-form-actions">
         <button type="button" class="btn btn-primary" id="btn-guardar-captura">Guardar versión con fecha</button>
@@ -459,7 +466,10 @@ export function renderizarHistorialCaptura(equipo, { clave = null, limite = 0, c
       <span class="cap-fecha-pill">${escaparHtml(grupo.fecha)}</span>
       <span class="cap-fecha-linea"></span>
       <div class="cap-timeline-versiones">
-        ${grupo.versiones.map(v => `
+        ${grupo.versiones.map(v => {
+          const archivoUrl = urlX02Segura(v.datos?.archivo_url || "");
+          const archivoNombre = String(v.datos?.archivo_nombre || "Abrir respaldo");
+          return `
           <div class="cap-version" data-version-id="${escaparHtml(v.id)}">
             <div class="cap-version-head">
               <strong>${escaparHtml(v.titulo || v.anexo)}</strong>
@@ -471,9 +481,10 @@ export function renderizarHistorialCaptura(equipo, { clave = null, limite = 0, c
               <button type="button" class="btn btn-sm" onclick="window.cargarEntradaCaptura('${escaparHtml(v.id)}')">Reabrir versión</button>
               <button type="button" class="btn btn-sm" onclick="window.verAnexoEnVisor('${escaparHtml(v.anexo)}')">Ver formulario</button>
               <button type="button" class="btn btn-sm" onclick="window.descargarAnexoNormativo('${escaparHtml(v.anexo)}', '${escaparHtml(v.id)}')">Descargar Excel</button>
+              ${archivoUrl ? `<a class="btn btn-sm" href="${escaparHtml(archivoUrl)}" target="_blank" rel="noopener noreferrer">${escaparHtml(archivoNombre)}</a>` : ""}
             </div>
           </div>
-        `).join("")}
+        `}).join("")}
       </div>
     </div>
   `).join("")}</div>`;

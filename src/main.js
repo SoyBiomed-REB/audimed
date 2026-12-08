@@ -4310,39 +4310,39 @@ function renderizarFormularioCapturaActual() {
     renderizarFormularioCapturaActual();
   });
 
-  // Subida de contrato (Anexo 9) desde la pestaña de formularios
-  const uploadAnexo9 = document.getElementById("cap-upload-anexo9");
-  const statusAnexo9 = document.getElementById("cap-upload-anexo9-status");
-  const urlAnexo9 = document.getElementById("cap-upload-anexo9-url");
-  const nombreAnexo9 = document.getElementById("cap-upload-anexo9-nombre");
-  const linkAnexo9 = document.getElementById("cap-upload-anexo9-link");
-  if (uploadAnexo9) {
-    uploadAnexo9.addEventListener("change", async (e) => {
+  // Subida del respaldo original de cualquier anexo capturado en Formularios.
+  const uploadAdjunto = document.getElementById("cap-upload-adjunto");
+  const statusAdjunto = document.getElementById("cap-upload-adjunto-status");
+  const urlAdjunto = document.getElementById("cap-upload-adjunto-url");
+  const nombreAdjunto = document.getElementById("cap-upload-adjunto-nombre");
+  const linkAdjunto = document.getElementById("cap-upload-adjunto-link");
+  if (uploadAdjunto) {
+    uploadAdjunto.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const botonGuardar = document.getElementById("btn-guardar-captura");
-      if (statusAnexo9) statusAnexo9.textContent = `Subiendo ${file.name} a X02…`;
+      if (statusAdjunto) statusAdjunto.textContent = `Subiendo ${file.name} a X02…`;
       if (botonGuardar) botonGuardar.disabled = true;
       let archivoSubido = false;
       try {
         const remoto = await subirArchivoAX02(file);
-        if (urlAnexo9) urlAnexo9.value = remoto.url;
-        if (nombreAnexo9) nombreAnexo9.value = remoto.originalFilename || file.name;
-        if (statusAnexo9) statusAnexo9.textContent = `Subido a X02: ${remoto.originalFilename || file.name}`;
-        if (linkAnexo9) {
-          linkAnexo9.href = remoto.url;
-          linkAnexo9.style.display = "inline";
+        if (urlAdjunto) urlAdjunto.value = remoto.url;
+        if (nombreAdjunto) nombreAdjunto.value = remoto.originalFilename || file.name;
+        if (statusAdjunto) statusAdjunto.textContent = `Subido a X02: ${remoto.originalFilename || file.name}`;
+        if (linkAdjunto) {
+          linkAdjunto.href = remoto.url;
+          linkAdjunto.style.display = "inline";
         }
         archivoSubido = true;
       } catch (err) {
-        console.error("No se pudo subir el contrato a X02:", err);
-        if (statusAnexo9) statusAnexo9.textContent = `No se subió a X02: ${err.message}`;
-        mostrarToast(`No se pudo subir el contrato a X02. ${err.message}`, "error");
+        console.error("No se pudo subir el respaldo a X02:", err);
+        if (statusAdjunto) statusAdjunto.textContent = `No se subió a X02: ${err.message}`;
+        mostrarToast(`No se pudo subir el archivo a X02. ${err.message}`, "error");
       } finally {
         if (botonGuardar) botonGuardar.disabled = false;
       }
 
-      if (/\.xlsx?$/i.test(file.name)) {
+      if (capturaAnexoActiva === "anexo_9" && /\.xlsx?$/i.test(file.name)) {
         try {
           const { workbook } = await leerArchivoExcel(file);
           const sheet = (workbook?.Sheets || []).find(sh => /contrato/i.test(sh.name || ""));
@@ -4371,7 +4371,7 @@ function renderizarFormularioCapturaActual() {
           if (archivoSubido) mostrarToast("Archivo guardado en X02. No se pudieron extraer sus datos; complete el formulario manualmente.", "warning");
         }
       } else if (archivoSubido) {
-        mostrarToast("Archivo original guardado en X02. Complete los datos del formulario y guárdelos para vincularlo al equipo.", "success");
+        mostrarToast("Respaldo original guardado en X02. Guarde la versión del formulario para vincularlo al equipo.", "success");
       }
       e.target.value = "";
     });
@@ -4411,13 +4411,11 @@ async function guardarAnexoCaptura() {
         orden_servicio: datos?.orden_servicio || numeroOrdenDesdeRegistro(opcionesGuardado.id, fechaEvento)
       };
     }
-    if (capturaAnexoActiva === "anexo_9") {
-      datosGuardar = {
-        ...datos,
-        archivo_url: form.querySelector("#cap-upload-anexo9-url")?.value || "",
-        archivo_nombre: form.querySelector("#cap-upload-anexo9-nombre")?.value || ""
-      };
-    }
+    datosGuardar = {
+      ...datos,
+      archivo_url: form.querySelector("#cap-upload-adjunto-url")?.value || "",
+      archivo_nombre: form.querySelector("#cap-upload-adjunto-nombre")?.value || ""
+    };
 
     const registro = await guardarRegistroAnexo(capturaEquipoId, capturaAnexoActiva, datosGuardar, opcionesGuardado);
     if (!registro) {
