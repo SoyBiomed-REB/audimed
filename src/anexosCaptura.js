@@ -240,7 +240,7 @@ export function renderizarFormularioCaptura(clave, equipo, registro = null) {
       <div class="cap-upload-row" style="margin-bottom: 12px; padding: 10px 12px; border: 1px dashed #cbd5e1; border-radius: 8px; background: #f8fafc;">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <label class="btn btn-sm" style="cursor: pointer; margin: 0;">
-            Adjuntar respaldo a X02
+            Adjuntar archivo de respaldo
             <input type="file" id="cap-upload-adjunto" accept=".pdf,.xlsx,.xls,.doc,.docx,.odt,.jpg,.jpeg,.png,.webp" style="display: none;">
           </label>
           <input type="hidden" name="archivo_url" id="cap-upload-adjunto-url" value="${escaparHtml(archivoAdjuntoUrl)}">
@@ -250,7 +250,7 @@ export function renderizarFormularioCaptura(clave, equipo, registro = null) {
             style="font-size: 12px; ${archivoAdjuntoUrl ? "" : "display: none;"}">Abrir archivo</a>
         </div>
         <small style="display: block; margin-top: 6px; color: #64748b;">
-          El archivo original se guarda en X02. Pulse «Guardar versión con fecha» para vincularlo a este registro y al equipo.
+          El archivo original se guarda en el servidor de archivos. Pulse «Guardar versión con fecha» para vincularlo a este registro y al equipo.
           ${clave === "anexo_9" ? " Si es un Excel compatible, también se intentan cargar sus datos en el formulario." : ""}
         </small>
       </div>

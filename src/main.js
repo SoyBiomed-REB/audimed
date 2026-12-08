@@ -4321,23 +4321,23 @@ function renderizarFormularioCapturaActual() {
       const file = e.target.files?.[0];
       if (!file) return;
       const botonGuardar = document.getElementById("btn-guardar-captura");
-      if (statusAdjunto) statusAdjunto.textContent = `Subiendo ${file.name} a X02…`;
+      if (statusAdjunto) statusAdjunto.textContent = `Subiendo ${file.name}…`;
       if (botonGuardar) botonGuardar.disabled = true;
       let archivoSubido = false;
       try {
         const remoto = await subirArchivoAX02(file);
         if (urlAdjunto) urlAdjunto.value = remoto.url;
         if (nombreAdjunto) nombreAdjunto.value = remoto.originalFilename || file.name;
-        if (statusAdjunto) statusAdjunto.textContent = `Subido a X02: ${remoto.originalFilename || file.name}`;
+        if (statusAdjunto) statusAdjunto.textContent = `Archivo subido: ${remoto.originalFilename || file.name}`;
         if (linkAdjunto) {
           linkAdjunto.href = remoto.url;
           linkAdjunto.style.display = "inline";
         }
         archivoSubido = true;
       } catch (err) {
-        console.error("No se pudo subir el respaldo a X02:", err);
-        if (statusAdjunto) statusAdjunto.textContent = `No se subió a X02: ${err.message}`;
-        mostrarToast(`No se pudo subir el archivo a X02. ${err.message}`, "error");
+        console.error("No se pudo subir el archivo de respaldo:", err);
+        if (statusAdjunto) statusAdjunto.textContent = `No se pudo subir: ${err.message}`;
+        mostrarToast(`No se pudo subir el archivo de respaldo. ${err.message}`, "error");
       } finally {
         if (botonGuardar) botonGuardar.disabled = false;
       }
@@ -4359,19 +4359,19 @@ function renderizarFormularioCapturaActual() {
               setVal("periodo", r["Periodo"] || r["Periodo Contractual"]);
               setVal("vencimiento", r["Vencimiento"] || r["Vencimiento Garantia"] || r["Vencimiento Garantía"]);
               setVal("costo_contrato", r["Costo"] || r["Costo [Bs]"] || r["Costo Contrato"]);
-              if (archivoSubido) mostrarToast("Contrato subido a X02 y datos cargados en el formulario.", "success");
+              if (archivoSubido) mostrarToast("Contrato adjuntado y datos cargados en el formulario.", "success");
             } else {
-              mostrarToast("El archivo ya se subió a X02, pero no contiene filas de contrato legibles.", "warning");
+              mostrarToast("El archivo se adjuntó, pero no contiene filas de contrato legibles.", "warning");
             }
           } else {
-            mostrarToast("El archivo ya se subió a X02, pero no se encontró una hoja llamada Contrato.", "warning");
+            mostrarToast("El archivo se adjuntó, pero no se encontró una hoja llamada Contrato.", "warning");
           }
         } catch (err) {
-          console.warn("No se pudieron leer los datos del Excel; el archivo original ya quedó en X02 si la subida tuvo éxito.", err);
-          if (archivoSubido) mostrarToast("Archivo guardado en X02. No se pudieron extraer sus datos; complete el formulario manualmente.", "warning");
+          console.warn("No se pudieron leer los datos del Excel; el archivo original puede haberse subido correctamente.", err);
+          if (archivoSubido) mostrarToast("Archivo adjuntado. No se pudieron extraer sus datos; complete el formulario manualmente.", "warning");
         }
       } else if (archivoSubido) {
-        mostrarToast("Respaldo original guardado en X02. Guarde la versión del formulario para vincularlo al equipo.", "success");
+        mostrarToast("Respaldo original adjuntado. Guarde la versión del formulario para vincularlo al equipo.", "success");
       }
       e.target.value = "";
     });

@@ -10,7 +10,7 @@ export async function subirArchivoAX02(file) {
     throw new Error("Seleccione un archivo válido.");
   }
   if (!API_KEY) {
-    throw new Error("X02 no está configurado en esta versión de la aplicación.");
+    throw new Error("El servidor de archivos no está configurado en esta versión de la aplicación.");
   }
 
   const form = new FormData();
@@ -24,20 +24,21 @@ export async function subirArchivoAX02(file) {
       body: form
     });
   } catch (err) {
-    throw new Error("No se pudo conectar con X02. Revise la conexión e intente otra vez.");
+    throw new Error("No se pudo conectar con el servidor de archivos. Revise la conexión e intente otra vez.");
   }
 
   const text = await response.text();
   let payload = {};
   try { payload = JSON.parse(text); } catch (_) {}
   if (!response.ok) {
-    throw new Error(payload?.error || payload?.message || `X02 rechazó el archivo (HTTP ${response.status}).`);
+    console.warn("El servidor de archivos rechazó el archivo:", payload?.error || payload?.message || response.status);
+    throw new Error(`El servidor de archivos rechazó el archivo (HTTP ${response.status}).`);
   }
 
   const result = payload?.data || payload;
   const url = result?.url || result?.link || result?.image;
   if (!url || !/^https?:\/\//i.test(url)) {
-    throw new Error("X02 recibió el archivo, pero no devolvió un enlace válido.");
+    throw new Error("El servidor recibió el archivo, pero no devolvió un enlace válido.");
   }
   return {
     url,
