@@ -194,6 +194,10 @@
     min-width: 0;
   }
 
+  .inf-depreciacion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .modal-dialog {
     width: 100% !important;
     max-width: 100% !important;

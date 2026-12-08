@@ -12,6 +12,7 @@ import { renderizarAnexoOficialHtml } from "./visorOficial.js";
 import { descargarConsolidadoOficial } from "./exportadorConsolidado.js";
 import { getEquipos, getAnexos, importarLoteEquipos, guardarLoteEquipos, saveEquipo, guardarVinculacionEquipo } from "./storage.js";
 import { calcularRebAutomaticoEquipo } from "./calculations.js";
+import { calcularValorDepreciadoEquipo } from "./depreciacion.js";
 import { fotoPrincipalEquipo } from "./fotoStorage.js";
 import {
   normalizarTexto,
@@ -262,6 +263,60 @@ export function exportarMatrizConsolidadaExcel(opciones = {}) {
     area,
     nombreArchivo
   });
+}
+
+/** Exportación patrimonial separada: no modifica los valores ni las fórmulas REB. */
+export function exportarResumenDepreciacionExcel() {
+  const equipos = getEquipos();
+  const fechaCalculo = new Date();
+  const fechaArchivo = fechaCalculo.toISOString().slice(0, 10);
+  const filas = [
+    ["RESUMEN PATRIMONIAL COMPLEMENTARIO — DEPRECIACIÓN REFERENCIAL"],
+    ["Referencia", "D.S. 24051 — Equipos e instalaciones: 12,50% anual"],
+    ["Fecha de cálculo", fechaCalculo.toLocaleDateString("es-BO")],
+    ["Nota", "Estimación lineal. No altera CA ni interviene en las fórmulas REB; no equivale a valor de mercado o tasación. Mínimo Bs. 1 con CA positivo."],
+    [],
+    ["Código institucional", "Equipo", "Área / Servicio", "CA original (Bs)", "Coeficiente anual", "Depreciación anual estimada (Bs)", "Base de fecha", "Fecha base", "Años completos", "Depreciación acumulada estimada (Bs)", "Valor neto estimado al cálculo (Bs)"]
+  ];
+
+  equipos.forEach(eq => {
+    const dep = calcularValorDepreciadoEquipo(eq, fechaCalculo);
+    filas.push([
+      eq.codigo_institucional || eq.codigo_patrimonial || eq.codigo_biomedico || eq.codigo || "",
+      eq.nombre || "",
+      extraerAreaEquipo(eq) || eq.servicio_clinico || eq.ubicacion || "",
+      dep.costo > 0 ? dep.costo : "",
+      dep.tasa,
+      dep.costo > 0 ? dep.depreciacionAnual : "",
+      dep.fuente || "",
+      dep.fechaBase || "",
+      dep.anios == null ? "" : dep.anios,
+      dep.depreciacionAcumulada == null ? "" : dep.depreciacionAcumulada,
+      dep.valor == null ? "" : dep.valor
+    ]);
+  });
+
+  const hoja = XLSX.utils.aoa_to_sheet(filas);
+  hoja["!cols"] = [
+    { wch: 22 }, { wch: 38 }, { wch: 32 }, { wch: 18 }, { wch: 18 },
+    { wch: 30 }, { wch: 32 }, { wch: 16 }, { wch: 16 }, { wch: 34 }, { wch: 35 }
+  ];
+  const filaCabecera = 5; // índice cero-based; la hoja tiene 5 filas introductorias
+  for (let r = filaCabecera + 1; r < filas.length; r++) {
+    for (const c of [3, 5, 9, 10]) {
+      const celda = hoja[XLSX.utils.encode_cell({ r, c })];
+      if (celda && typeof celda.v === "number") celda.z = '"Bs. "#,##0.00';
+    }
+    const tasa = hoja[XLSX.utils.encode_cell({ r, c: 4 })];
+    if (tasa) tasa.z = "0.00%";
+  }
+  if (equipos.length) {
+    hoja["!autofilter"] = { ref: `A${filaCabecera + 1}:K${filas.length}` };
+  }
+  const libro = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(libro, hoja, "Depreciación referencial");
+  XLSX.writeFile(libro, `Resumen_Depreciacion_Activos_Fijos_${fechaArchivo}.xlsx`);
+  return equipos.length;
 }
 
 export function exportarAnexo3Excel() {

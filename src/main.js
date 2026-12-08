@@ -45,6 +45,7 @@ import {
 } from "./storage.js";
 import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
 import { borrarFotosQuitadasX02, subirArchivoAX02 } from "./x02.js";
+import { calcularValorDepreciadoEquipo } from "./depreciacion.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -57,6 +58,7 @@ import {
 
 import {
   exportarMatrizConsolidadaExcel,
+  exportarResumenDepreciacionExcel,
   exportarAnexo3Excel,
   exportarHojaActivaExcel,
   exportarAnexoNormativoExcel,
@@ -1907,6 +1909,15 @@ function inicializarUI() {
       : "No hay equipos G1 en el alcance seleccionado.");
   });
 
+  document.getElementById("btn-descargar-depreciacion-excel")?.addEventListener("click", () => {
+    try {
+      const total = exportarResumenDepreciacionExcel();
+      mostrarToast(`Resumen patrimonial de depreciación descargado (${total} equipos).`);
+    } catch (err) {
+      mostrarToast(err.message || "No se pudo exportar el resumen de depreciación.", "error");
+    }
+  });
+
   document.getElementById("btn-descargar-libro-anexos")?.addEventListener("click", () => {
     try {
       const sel = document.getElementById("select-equipo-informe");
@@ -2181,59 +2192,6 @@ async function ejecutarEliminacionMasiva() {
   } else {
     mostrarToast("No se pudo dar de baja ningún equipo; verifique la selección.", "warning");
   }
-}
-
-const COEFICIENTE_DEPRECIACION_EQUIPOS = 0.125;
-
-/**
- * Estimación lineal del valor neto según el coeficiente anual indicado para
- * equipos e instalaciones (D.S. 24051). Se usa CA × (1 − 12,5% × años),
- * limitado a cero; no representa valor de mercado ni sustituye la contabilidad.
- */
-function calcularValorDepreciadoEquipo(eq, fechaReferencia = new Date()) {
-  const costo = parsearCostoMoneda(eq?.costo_adquisicion);
-  if (!(costo > 0)) return { costo: 0, depreciacionAnual: 0, anios: 0, valor: null, fuente: "sin costo registrado" };
-
-  let anios = null;
-  let fuente = "";
-  for (const campo of ["fecha_adquisicion", "fecha_instalacion", "fecha_recepcion"]) {
-    const iso = normalizarFechaISO(eq?.[campo], { modoFecha: true });
-    if (!iso) continue;
-    const [y, m, d] = iso.split("-").map(Number);
-    if (!y || !m || !d) continue;
-    anios = fechaReferencia.getFullYear() - y;
-    const aniversarioAunNoCumplido =
-      fechaReferencia.getMonth() + 1 < m ||
-      (fechaReferencia.getMonth() + 1 === m && fechaReferencia.getDate() < d);
-    if (aniversarioAunNoCumplido) anios -= 1;
-    anios = Math.max(0, anios);
-    fuente = campo.replaceAll("_", " ");
-    break;
-  }
-
-  if (anios == null) {
-    const anoFab = obtenerAnoFabricacionNumero(eq);
-    if (anoFab && anoFab <= fechaReferencia.getFullYear()) {
-      anios = fechaReferencia.getFullYear() - anoFab;
-      fuente = "año de fabricación";
-    } else if (Number.isFinite(Number(eq?.antiguedad_er))) {
-      anios = Math.max(0, Math.floor(Number(eq.antiguedad_er)));
-      fuente = "antigüedad registrada";
-    } else {
-      anios = 0;
-      fuente = "sin fecha de referencia";
-    }
-  }
-
-  const depreciacionAnual = costo * COEFICIENTE_DEPRECIACION_EQUIPOS;
-  const valor = Math.max(1, costo - depreciacionAnual * anios);
-  return {
-    costo,
-    depreciacionAnual: Math.round(depreciacionAnual * 100) / 100,
-    anios,
-    valor: Math.round(valor * 100) / 100,
-    fuente
-  };
 }
 
 // INVENTARIO
@@ -3072,6 +3030,7 @@ function actualizarVistaPreviaEquipoInforme(equipoId) {
   const elCa = document.getElementById("inf-prev-ca");
   const elReb = document.getElementById("inf-prev-reb");
   const elGrp = document.getElementById("inf-prev-grupo");
+  const elDepreciacion = document.getElementById("inf-depreciacion-panel");
   const btnFicha = document.getElementById("btn-inf-ver-ficha");
 
   const eq = equipoId ? getEquipoById(equipoId) : null;
@@ -3082,6 +3041,10 @@ function actualizarVistaPreviaEquipoInforme(equipoId) {
       if (elReb) elReb.innerText = "—";
       if (elGrp) { elGrp.className = "badge-priority badge-pend"; elGrp.innerText = "—"; }
       if (btnFicha) btnFicha.disabled = true;
+      if (elDepreciacion) {
+        elDepreciacion.innerHTML = "";
+        elDepreciacion.style.display = "none";
+      }
       renderizarTablaAnexosNormativos();
       return;
     }
@@ -3095,6 +3058,31 @@ function actualizarVistaPreviaEquipoInforme(equipoId) {
   if (elArea) elArea.innerText = area;
   if (elMarca) elMarca.innerText = marcaMod;
   if (elCa) elCa.innerText = ca > 0 ? `Bs. ${Math.round(ca).toLocaleString("es-BO")}` : "N/D";
+  if (elDepreciacion) {
+    const dep = calcularValorDepreciadoEquipo(eq);
+    const moneda = valor => valor == null
+      ? "N/D"
+      : `Bs. ${Number(valor).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const periodo = dep.anios == null ? "Sin antigüedad calculable" : `${dep.anios} año(s) completo(s)`;
+    const base = dep.fechaBase ? `${dep.fuente}: ${dep.fechaBase}` : dep.fuente;
+    elDepreciacion.innerHTML = `
+      <div class="inf-depreciacion-head">
+        <div>
+          <div class="inf-depreciacion-title">Depreciación referencial — D.S. 24051</div>
+          <div class="inf-depreciacion-nota">Información patrimonial complementaria; no interviene en las fórmulas REB ni representa valor de mercado.</div>
+        </div>
+        <span class="anlz-match-count">Coeficiente anual: ${(dep.tasa * 100).toFixed(2)}%</span>
+      </div>
+      <div class="inf-depreciacion-grid">
+        <div class="inf-depreciacion-metrica"><span>CA original</span><strong>${moneda(dep.costo > 0 ? dep.costo : null)}</strong></div>
+        <div class="inf-depreciacion-metrica"><span>Depreciación anual</span><strong>${moneda(dep.costo > 0 ? dep.depreciacionAnual : null)}</strong></div>
+        <div class="inf-depreciacion-metrica"><span>Depreciación acumulada estimada</span><strong>${moneda(dep.depreciacionAcumulada)}</strong></div>
+        <div class="inf-depreciacion-metrica"><span>Valor neto estimado al ${new Date().toLocaleDateString("es-BO")}</span><strong>${moneda(dep.valor)}</strong></div>
+      </div>
+      <div class="inf-depreciacion-nota">Base de cálculo: ${escapeHtml(base)} · ${periodo}. El valor mínimo mostrado es Bs. 1 cuando existe CA positivo.</div>
+    `;
+    elDepreciacion.style.display = "block";
+  }
   if (elReb) elReb.innerText = reb;
   if (elGrp) {
     elGrp.className = ["G1", "G2", "G3", "G4"].includes(grp)

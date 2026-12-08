@@ -4541,6 +4541,64 @@ th[data-tooltip]:hover {
   gap: 10px 16px;
 }
 
+.inf-depreciacion-card {
+  margin: -4px 0 14px;
+  padding: 12px;
+  border: 1px solid #d8dee8;
+  border-left: 3px solid #64748b;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.inf-depreciacion-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.inf-depreciacion-title {
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.inf-depreciacion-nota {
+  margin-top: 3px;
+  color: #64748b;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.inf-depreciacion-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.inf-depreciacion-metrica {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+}
+
+.inf-depreciacion-metrica span {
+  display: block;
+  color: #64748b;
+  font-size: 10px;
+}
+
+.inf-depreciacion-metrica strong {
+  display: block;
+  margin-top: 3px;
+  color: #1e293b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .inf-doc-actions {
   display: flex;
   flex-wrap: wrap;

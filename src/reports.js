@@ -8,6 +8,7 @@ import { calcularRebAutomaticoEquipo } from "./calculations.js";
 import { parsearCostoMoneda, extraerAreaEquipo } from "./textUtils.js";
 import { fotoPrincipalEquipo } from "./fotoStorage.js";
 import { calcularEscenarioPagem, ETIQUETAS_ADVERTENCIA } from "./pagemPresupuesto.js";
+import { calcularValorDepreciadoEquipo } from "./depreciacion.js";
 
 const jsPDFClass = typeof jsPDF === "function" ? jsPDF : (jsPDF?.jsPDF || jsPDF?.default || jsPDF);
 
@@ -128,6 +129,7 @@ export function generarInformeIndividualPDF(equipoId, evalData = null, evaluador
   if (!eq) throw new Error(`Equipo con ID ${equipoId} no encontrado.`);
 
   const d = resolverDatosEvaluacionPDF(eq, evalData);
+  const depreciacion = calcularValorDepreciadoEquipo(eq);
   const estiloGrp = obtenerEstiloGrupoPDF(d.grupo);
 
   const doc = new jsPDFClass({
@@ -277,6 +279,45 @@ export function generarInformeIndividualPDF(equipoId, evalData = null, evaluador
   }
 
   currentY = tablaIdFinY + 5;
+
+  // Depreciación referencial complementaria. No se integra a CA ni al cálculo REB.
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text("INFORMACIÓN PATRIMONIAL COMPLEMENTARIA — NO INTERVIENE EN REB", marginX, currentY + 2);
+  currentY += 4;
+  const monedaPDF = valor => valor == null
+    ? "N/D"
+    : `Bs. ${Number(valor).toLocaleString("es-BO", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fechaBaseDep = depreciacion.fechaBase
+    ? `${depreciacion.fuente}: ${depreciacion.fechaBase}`
+    : depreciacion.fuente;
+  const fechaCalculoDep = new Date().toLocaleDateString("es-BO");
+  const notaDep = `Estimación lineal con coeficiente de ${(depreciacion.tasa * 100).toFixed(2)}% anual para equipos e instalaciones, referida al ${fechaCalculoDep}. Base: ${fechaBaseDep}. El mínimo mostrado es Bs. 1 cuando existe CA positivo. No equivale a valor de mercado ni tasación.`;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.7);
+  doc.setTextColor(100, 116, 139);
+  const lineasNotaDep = doc.splitTextToSize(notaDep, contentW);
+  doc.text(lineasNotaDep, marginX, currentY + 2.5);
+  currentY += lineasNotaDep.length * 3 + 3;
+  doc.autoTable({
+    startY: currentY,
+    margin: { left: marginX, right: marginX },
+    tableWidth: contentW,
+    head: [["Indicador patrimonial", "Valor estimado"]],
+    body: [
+      ["Costo de adquisición original (CA; sin cambios)", monedaPDF(depreciacion.costo > 0 ? depreciacion.costo : null)],
+      ["Depreciación anual referencial", monedaPDF(depreciacion.costo > 0 ? depreciacion.depreciacionAnual : null)],
+      ["Años completos considerados", depreciacion.anios == null ? "N/D" : `${depreciacion.anios} año(s)`],
+      ["Depreciación acumulada estimada", monedaPDF(depreciacion.depreciacionAcumulada)],
+      [`Valor neto estimado al ${fechaCalculoDep}`, monedaPDF(depreciacion.valor)]
+    ],
+    theme: "grid",
+    styles: { font: "helvetica", fontSize: 7, cellPadding: 1.5, textColor: [51, 65, 85], lineColor: [215, 220, 226], lineWidth: 0.2 },
+    headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontStyle: "bold" },
+    columnStyles: { 0: { cellWidth: contentW * 0.62 }, 1: { cellWidth: contentW * 0.38, halign: "right" } }
+  });
+  currentY = doc.lastAutoTable.finalY + 5;
 
   // Aviso de auditoría si fue calibrado manualmente
   if (d.esModificado) {
