@@ -18,6 +18,7 @@ const TABLAS = {
   evaluaciones: { clave: "biomed_reb_evaluaciones", esLista: true },
   anexos: { clave: "biomed_reb_anexos", esLista: false },
   usuarios: { clave: "biomed_reb_lista_usuarios", esLista: true },
+  sesiones: { clave: "biomed_reb_sesiones", esLista: true },
 };
 
 let supabase = null;
@@ -148,6 +149,91 @@ export async function leerFotosX02Remotas(id) {
   }
 }
 
+export async function leerSesionRemota(sessionId) {
+  if (!ready || !supabase || !sessionId) return { ok: false, data: null };
+  try {
+    const { data, error } = await supabase.from("sesiones").select("id, datos, actualizado").eq("id", String(sessionId)).maybeSingle();
+    if (error) throw error;
+    return { ok: true, data: data?.datos || null };
+  } catch (err) {
+    return { ok: false, error: err?.message, data: null };
+  }
+}
+
+export async function guardarSesionRemota(session) {
+  if (!ready || !supabase || !session?.id) return { ok: false, error: "No conectado" };
+  try {
+    const fila = { id: String(session.id), datos: session, actualizado: new Date().toISOString() };
+    const { error } = await supabase.from("sesiones").upsert([fila], { onConflict: "id" });
+    if (error) throw error;
+    registroEnviados("sesiones").set(String(session.id), canonico(session));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message };
+  }
+}
+
+export async function listarSesionesRemotas() {
+  if (!ready) await initSupabase();
+  if (!ready || !supabase) return { ok: false, data: [] };
+  try {
+    const filas = [];
+    let ultimo = null;
+    while (true) {
+      let consulta = supabase.from("sesiones").select("id, datos, actualizado").order("id").limit(PAGINA);
+      if (ultimo !== null) consulta = consulta.gt("id", ultimo);
+      const { data, error } = await consulta;
+      if (error) throw error;
+      if (!data || data.length === 0) break;
+      filas.push(...data);
+      ultimo = data[data.length - 1].id;
+      if (data.length < PAGINA) break;
+    }
+    const sesiones = filas.map(f => ({ ...(f.datos || {}), id: f.id, _actualizado: f.actualizado })).filter(Boolean);
+    guardarLocal("sesiones", sesiones);
+    return { ok: true, data: sesiones };
+  } catch (err) {
+    return { ok: false, error: err?.message, data: [] };
+  }
+}
+
+export async function revocarSesionesRemotas({ usuarioId = null, usuario = null, exceptoSessionId = null, motivo = "revocada", revocadaPor = "" } = {}) {
+  if (!ready) await initSupabase();
+  if (!ready || !supabase) return { ok: false, error: "No conectado" };
+  const listado = await listarSesionesRemotas();
+  const sesiones = Array.isArray(listado.data) ? listado.data : [];
+  const ahora = new Date().toISOString();
+  const objetivoUsuario = String(usuario || "").toLowerCase();
+  const objetivoId = usuarioId ? String(usuarioId) : "";
+  const afectadas = sesiones.filter(s => {
+    if (!s || s.activa === false) return false;
+    if (exceptoSessionId && String(s.id) === String(exceptoSessionId)) return false;
+    const coincideId = objetivoId && String(s.usuario_id || s.usuarioId || "") === objetivoId;
+    const coincideUsuario = objetivoUsuario && String(s.usuario || "").toLowerCase() === objetivoUsuario;
+    return coincideId || coincideUsuario;
+  }).map(s => ({
+    ...s,
+    activa: false,
+    revocada_at: ahora,
+    revocada_por: revocadaPor,
+    motivo_cierre: motivo,
+    ultimo_visto_at: s.ultimo_visto_at || ahora
+  }));
+
+  if (!afectadas.length) return { ok: true, afectadas: 0 };
+
+  for (let i = 0; i < afectadas.length; i += LOTE) {
+    const lote = afectadas.slice(i, i + LOTE).map(s => ({ id: String(s.id), datos: s, actualizado: ahora }));
+    const { error } = await supabase.from("sesiones").upsert(lote, { onConflict: "id" });
+    if (error) return { ok: false, error: error.message };
+    lote.forEach(f => registroEnviados("sesiones").set(f.id, canonico(f.datos)));
+  }
+  const mapa = new Map(sesiones.map(s => [String(s.id), s]));
+  afectadas.forEach(s => mapa.set(String(s.id), s));
+  guardarLocal("sesiones", Array.from(mapa.values()));
+  return { ok: true, afectadas: afectadas.length };
+}
+
 async function huella(collection) {
   const { count } = await supabase.from(collection).select("id", { count: "exact", head: true });
   const { data } = await supabase
@@ -253,24 +339,32 @@ async function sondear() {
 export async function sincronizarTodo() {
   if (!ready) await initSupabase();
   if (!ready) return { ok: false, error: "No conectado a Supabase" };
+  const errores = [];
   try {
     const cambiados = [];
     for (const collection of Object.keys(TABLAS)) {
-      if (await sincronizarInicial(collection)) cambiados.push(collection);
+      try {
+        if (await sincronizarInicial(collection)) cambiados.push(collection);
+      } catch (err) {
+        console.warn(`sync inicial omitido para ${collection}:`, err?.message || err);
+        errores.push({ collection, error: err?.message || String(err) });
+      }
     }
     for (const collection of Object.keys(TABLAS)) {
-      huellas[collection] = await huella(collection);
+      try {
+        huellas[collection] = await huella(collection);
+      } catch (_) {}
     }
     if (!suscrito) {
       suscrito = true;
       suscribirCambios();
       setInterval(sondear, INTERVALO_SONDEO);
     }
-    avisarCambios(cambiados.length ? cambiados : Object.keys(TABLAS));
-    return { ok: true };
+    avisarCambios(cambiados.length ? cambiados : Object.keys(TABLAS).filter(c => !errores.some(e => e.collection === c)));
+    return { ok: errores.length === 0, errores };
   } catch (err) {
     console.error("sincronizarTodo error:", err);
-    return { ok: false, error: err?.message };
+    return { ok: false, error: err?.message, errores };
   }
 }
 

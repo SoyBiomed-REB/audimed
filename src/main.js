@@ -46,6 +46,7 @@ import {
 import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
 import { borrarFotosQuitadasX02, subirArchivoAX02 } from "./x02.js";
 import { calcularValorDepreciadoEquipo } from "./depreciacion.js";
+import { initSync as initSyncSupabase, getSyncStatus, guardarSesionRemota, leerSesionRemota, listarSesionesRemotas, revocarSesionesRemotas } from "./sync.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -93,6 +94,9 @@ import {
   cambiarEstadoUsuario,
   crearUsuarioNuevo,
   eliminarUsuario,
+  revocarSesionesUsuario,
+  validarSesionActivaContraUsuarios,
+  refrescarSesionActivaDesdeUsuarios,
   NIVELES_ACCESO
 } from "./auth.js";
 import {
@@ -473,10 +477,32 @@ function iniciarSincronizacionMultiNavegador() {
 
   // C2. Cambios llegados desde Supabase (tiempo real o sondeo)
   let reintentoRemoto = null;
-  async function aplicarCambiosRemotos() {
+  async function aplicarCambiosRemotos(event) {
+    const colecciones = Array.isArray(event?.detail?.colecciones) ? event.detail.colecciones : [];
+    const tocaUsuarios = colecciones.length === 0 || colecciones.includes("usuarios");
+    const tocaSesiones = colecciones.length === 0 || colecciones.includes("sesiones");
+    if (tocaUsuarios) {
+      const estado = sincronizarSesionActivaUI({ mostrarAviso: true });
+      if (!estado.activa) {
+        clearTimeout(reintentoRemoto);
+        try { await hidratarFotosEquipos(); } catch (_) {}
+        refrescarVistasActuales();
+        return;
+      }
+    }
+    if (tocaSesiones) {
+      try { await validarSesionRemotaActual({ silencioso: true }); } catch (_) {}
+      if (!obtenerSesionActiva()) {
+        clearTimeout(reintentoRemoto);
+        try { await hidratarFotosEquipos(); } catch (_) {}
+        refrescarVistasActuales();
+        return;
+      }
+      try { renderizarSesionesActivasUI(false); } catch (_) {}
+    }
     if (hayFormularioActivo()) {
       clearTimeout(reintentoRemoto);
-      reintentoRemoto = setTimeout(aplicarCambiosRemotos, 3000);
+      reintentoRemoto = setTimeout(() => aplicarCambiosRemotos(event), 3000);
       return;
     }
     try { await hidratarFotosEquipos(); } catch (_) {}
@@ -822,7 +848,7 @@ function inicializarAutenticacion() {
     }
   });
 
-  function procesarLogin(usuarioCustom = null, claveCustom = null) {
+  async function procesarLogin(usuarioCustom = null, claveCustom = null) {
     const usr = usuarioCustom !== null ? usuarioCustom : (inputUser?.value || "");
     const pwd = claveCustom !== null ? claveCustom : (inputPwd?.value || "");
     const recordar = checkRemember ? checkRemember.checked : false;
@@ -836,6 +862,9 @@ function inicializarAutenticacion() {
     if (res.ok) {
       if (errorBanner) errorBanner.style.display = "none";
       aplicarUsuarioAutenticado(res.usuario, true);
+      try { await registrarSesionRemotaActiva("inicio"); } catch (_) {}
+      iniciarMonitoreoSesionRemota();
+      try { renderizarSesionesActivasUI(); } catch (_) {}
 
       // Redirección por rol solicitada por el usuario:
       // Modo Administrador Maestro -> Redirige directamente al Panel de Control de usuarios y auditoría
@@ -874,13 +903,207 @@ function inicializarAutenticacion() {
   // Verificar si ya hay una sesión activa persistida
   const sesionActiva = obtenerSesionActiva();
   if (sesionActiva) {
-    aplicarUsuarioAutenticado(sesionActiva, false);
+    const estadoSesion = sincronizarSesionActivaUI({ mostrarAviso: false });
+    if (!estadoSesion.activa) {
+      if (inputUser) inputUser.value = "";
+      if (inputPwd) inputPwd.value = "";
+      if (overlay) overlay.style.display = "flex";
+      setTimeout(() => inputUser?.focus(), 250);
+    } else {
+      registrarSesionRemotaActiva("restaurar").then(async () => {
+        await validarSesionRemotaActual({ silencioso: true });
+        iniciarMonitoreoSesionRemota();
+        renderizarSesionesActivasUI();
+      }).catch(() => {
+        iniciarMonitoreoSesionRemota();
+      });
+    }
   } else {
     if (inputUser) inputUser.value = "";
     if (inputPwd) inputPwd.value = "";
     if (overlay) overlay.style.display = "flex";
     setTimeout(() => inputUser?.focus(), 250);
   }
+}
+
+const SESSION_HEARTBEAT_MS = 25000;
+const SESSION_CHECK_MS = 30000;
+let sessionHeartbeatTimer = null;
+let sessionCheckTimer = null;
+let sessionRegistroEnCurso = false;
+
+function obtenerIdSesionLocal() {
+  return obtenerSesionActiva()?.sessionId || null;
+}
+
+function describirDispositivoActual() {
+  const ua = navigator.userAgent || "";
+  const plataforma = /android/i.test(ua) ? "Android" : /iphone|ipad|ipod/i.test(ua) ? "iOS" : /windows/i.test(ua) ? "Windows" : /mac/i.test(ua) ? "macOS" : /linux/i.test(ua) ? "Linux" : "Dispositivo";
+  const navegador = /edg\//i.test(ua) ? "Edge" : /chrome\//i.test(ua) && !/edg\//i.test(ua) ? "Chrome" : /firefox\//i.test(ua) ? "Firefox" : /safari\//i.test(ua) && !/chrome\//i.test(ua) ? "Safari" : "Navegador";
+  return { plataforma, navegador, etiqueta: `${navegador} en ${plataforma}` };
+}
+
+function construirRegistroSesionRemota(sesion, estado = {}) {
+  const ahora = new Date().toISOString();
+  const dispositivo = describirDispositivoActual();
+  return {
+    id: sesion.sessionId,
+    sessionId: sesion.sessionId,
+    usuario_id: sesion.id || "",
+    usuario: sesion.usuario || "",
+    nombre: sesion.nombre || "",
+    cargo: sesion.cargo || "",
+    rol: sesion.rol || "",
+    nivelAcceso: sesion.nivelAcceso || "",
+    inicio_at: sesion.fechaInicio || ahora,
+    ultimo_visto_at: ahora,
+    activa: estado.activa !== false,
+    motivo_cierre: estado.motivo_cierre || null,
+    revocada_at: estado.revocada_at || null,
+    revocada_por: estado.revocada_por || null,
+    dispositivo: dispositivo.etiqueta,
+    plataforma: dispositivo.plataforma,
+    navegador: dispositivo.navegador,
+    user_agent: (navigator.userAgent || "").slice(0, 180)
+  };
+}
+
+async function registrarSesionRemotaActiva(motivo = "inicio") {
+  const sesion = obtenerSesionActiva();
+  if (!sesion?.sessionId || sessionRegistroEnCurso) return { ok: false };
+  sessionRegistroEnCurso = true;
+  try {
+    const actual = await leerSesionRemota(sesion.sessionId);
+    if (actual?.ok && actual.data && actual.data.activa === false) {
+      manejarSesionRemotaInvalidada(actual.data.motivo_cierre || "revocada", sesion);
+      return { ok: false, cerrada: true };
+    }
+    const registro = construirRegistroSesionRemota(sesion, { activa: true, motivo_cierre: null });
+    if (motivo === "inicio") registro.inicio_at = sesion.fechaInicio || registro.inicio_at;
+    const res = await guardarSesionRemota(registro);
+    return res;
+  } catch (err) {
+    return { ok: false, error: err?.message };
+  } finally {
+    sessionRegistroEnCurso = false;
+  }
+}
+
+async function cerrarSesionRemotaActual(motivo = "logout") {
+  const sesion = obtenerSesionActiva();
+  if (!sesion?.sessionId) return;
+  try {
+    const registro = construirRegistroSesionRemota(sesion, { activa: false, motivo_cierre: motivo, revocada_at: new Date().toISOString() });
+    await guardarSesionRemota(registro);
+  } catch (_) {}
+}
+
+async function validarSesionRemotaActual({ silencioso = true } = {}) {
+  const sesion = obtenerSesionActiva();
+  if (!sesion?.sessionId) return { activa: !!sesion, motivo: "sin_sesion" };
+  const res = await leerSesionRemota(sesion.sessionId);
+  if (!res.ok) return { activa: true, motivo: "sin_conexion" };
+  const remota = res.data;
+  if (!remota) {
+    // Si no existe registro remoto aún, lo recreamos.
+    await registrarSesionRemotaActiva("recrear");
+    return { activa: true, motivo: "recreada" };
+  }
+  if (remota.activa === false) {
+    manejarSesionRemotaInvalidada(remota.motivo_cierre || "revocada", sesion);
+    return { activa: false, motivo: remota.motivo_cierre || "revocada" };
+  }
+  if (!silencioso) await registrarSesionRemotaActiva("heartbeat");
+  return { activa: true, motivo: null, session: remota };
+}
+
+function detenerMonitoreoSesionRemota() {
+  if (sessionHeartbeatTimer) clearInterval(sessionHeartbeatTimer);
+  if (sessionCheckTimer) clearInterval(sessionCheckTimer);
+  sessionHeartbeatTimer = null;
+  sessionCheckTimer = null;
+}
+
+function iniciarMonitoreoSesionRemota() {
+  detenerMonitoreoSesionRemota();
+  sessionHeartbeatTimer = setInterval(() => {
+    if (!obtenerSesionActiva()) return;
+    registrarSesionRemotaActiva("heartbeat").catch(() => {});
+  }, SESSION_HEARTBEAT_MS);
+  sessionCheckTimer = setInterval(() => {
+    if (!obtenerSesionActiva()) return;
+    validarSesionRemotaActual({ silencioso: true }).catch(() => {});
+  }, SESSION_CHECK_MS);
+}
+
+function limpiarUsuarioAutenticadoUI() {
+  detenerMonitoreoSesionRemota();
+  const nameEl = document.getElementById("user-capsule-name");
+  const badgeEl = document.getElementById("user-capsule-role-badge");
+  const avatarEl = document.getElementById("user-capsule-avatar");
+  const btnTopCtrl = document.getElementById("btn-topbar-panel-control");
+  if (nameEl) nameEl.innerText = "Sin sesión";
+  if (badgeEl) {
+    badgeEl.innerText = "Sin acceso";
+    badgeEl.classList.remove("badge-role-personal");
+  }
+  if (avatarEl) {
+    avatarEl.className = "user-capsule-avatar";
+    avatarEl.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    `;
+  }
+  if (btnTopCtrl) btnTopCtrl.style.display = "none";
+  renderizarEstadoSesionActual(null);
+  aplicarPermisosEliminacion();
+}
+
+function renderizarEstadoSesionActual(usuario = null) {
+  const panel = document.getElementById("session-status-panel");
+  if (!panel) return;
+  const sesion = usuario || obtenerSesionActiva();
+  if (!sesion) {
+    panel.innerHTML = `
+      <div>
+        <span class="page-eyebrow">Sesión actual</span>
+        <h2 class="page-title" style="font-size: 18px;">No hay sesión activa</h2>
+        <p class="page-subtitle">Inicie sesión para ver permisos y estado de la cuenta.</p>
+      </div>`;
+    return;
+  }
+  const nivel = NIVELES_ACCESO[sesion.nivelAcceso] || { nombre: sesion.nombreNivel || sesion.nivelAcceso || "Sin nivel" };
+  const inicio = sesion.fechaInicio ? new Date(sesion.fechaInicio).toLocaleString("es-BO") : "Sin registro";
+  panel.innerHTML = `
+    <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap; width:100%;">
+      <div>
+        <span class="page-eyebrow">Sesión actual en este dispositivo</span>
+        <h2 class="page-title" style="font-size: 18px;">${escapeHtml(sesion.nombre || "Usuario")}</h2>
+        <p class="page-subtitle">@${escapeHtml(sesion.usuario || "")} · ${escapeHtml(sesion.cargo || "Personal hospitalario")}</p>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="badge-status" style="background:#f0fdf4; color:#166534; border:1px solid #bbf7d0; font-weight:700;">Sesión activa</span>
+        <span class="badge-status" style="background:#f8fafc; color:#334155; border:1px solid #cbd5e1; font-weight:700;">${escapeHtml(nivel.nombre)}</span>
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-top:14px; width:100%;">
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+        <div style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase;">Permisos vigentes</div>
+        <div style="font-size:13px; color:#0f172a; margin-top:4px;">${escapeHtml(nivel.nombre)}</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+        <div style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase;">Inicio de sesión</div>
+        <div style="font-size:13px; color:#0f172a; margin-top:4px;">${escapeHtml(inicio)}</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+        <div style="font-size:11px; color:#64748b; font-weight:700; text-transform:uppercase;">Control remoto</div>
+        <div style="font-size:13px; color:#0f172a; margin-top:4px;">Se revisa al cambiar usuarios o recibir sincronización.</div>
+      </div>
+    </div>
+    <p style="margin:12px 0 0; font-size:12px; color:#64748b;">Si un administrador elimina, desactiva o cierra esta sesión desde otro dispositivo, el acceso se bloquea automáticamente al recibir el cambio.</p>
+  `;
 }
 
 function aplicarUsuarioAutenticado(usuario, conToast = true) {
@@ -933,6 +1156,8 @@ function aplicarUsuarioAutenticado(usuario, conToast = true) {
     btnTopCtrl.style.display = usuario.rol === "maestro" ? "inline-flex" : "none";
   }
 
+  renderizarEstadoSesionActual(usuario);
+
   if (conToast) {
     mostrarToast(`Sesión iniciada: ${usuario.nombre} (${usuario.etiquetaRol})`);
   }
@@ -941,6 +1166,193 @@ function aplicarUsuarioAutenticado(usuario, conToast = true) {
   try { cargarInventario({ soloTabla: true }); } catch (_) {}
 }
 
+function manejarSesionRemotaInvalidada(motivo, usuarioPrevio = null) {
+  const nombre = usuarioPrevio?.nombre || usuarioPrevio?.usuario || "Esta cuenta";
+  cerrarSesion();
+  desactivarModoEliminacionMasiva();
+  limpiarUsuarioAutenticadoUI();
+  const overlay = document.getElementById("auth-login-overlay");
+  const inputPwd = document.getElementById("auth-input-pwd");
+  const inputUser = document.getElementById("auth-input-user");
+  const errorBanner = document.getElementById("auth-error-banner");
+  const errorMsg = document.getElementById("auth-error-msg");
+  if (inputPwd) inputPwd.value = "";
+  if (overlay) {
+    overlay.style.display = "flex";
+    overlay.style.opacity = "1";
+  }
+  const mensajes = {
+    eliminado: `${nombre} fue eliminada por el administrador. La sesión se cerró en este dispositivo.`,
+    inactivo: `${nombre} fue desactivada por el administrador. La sesión se cerró en este dispositivo.`,
+    revocada: `La sesión de ${nombre} fue cerrada por administración. Vuelva a iniciar sesión.`,
+    logout: `La sesión de ${nombre} se cerró correctamente.`,
+    sin_sesion: "La sesión ya no es válida. Inicie sesión nuevamente."
+  };
+  const mensaje = mensajes[motivo] || mensajes.sin_sesion;
+  if (errorBanner && errorMsg) {
+    errorMsg.innerText = mensaje;
+    errorBanner.style.display = "flex";
+  }
+  const tabActiva = document.querySelector(".tab-content.active")?.id;
+  if (tabActiva === "tab-control-maestro") {
+    cambiarPestana("tab-inicio");
+  }
+  mostrarToast(mensaje, motivo === "logout" ? "success" : "warning");
+  setTimeout(() => inputUser?.focus(), 150);
+}
+
+function sincronizarSesionActivaUI({ mostrarAviso = false } = {}) {
+  const sesion = obtenerSesionActiva();
+  if (!sesion) {
+    renderizarEstadoSesionActual(null);
+    return { activa: false, motivo: "sin_sesion" };
+  }
+
+  const validacion = validarSesionActivaContraUsuarios();
+  if (!validacion.valida) {
+    manejarSesionRemotaInvalidada(validacion.motivo, sesion);
+    return { activa: false, motivo: validacion.motivo };
+  }
+
+  const actualizada = refrescarSesionActivaDesdeUsuarios();
+  const sesionFinal = actualizada.session || obtenerSesionActiva();
+  if (sesionFinal) {
+    aplicarUsuarioAutenticado(sesionFinal, false);
+    if (mostrarAviso) {
+      const cambioNivel = sesion.nivelAcceso !== sesionFinal.nivelAcceso;
+      const cambioNombre = sesion.nombre !== sesionFinal.nombre;
+      if (cambioNivel || cambioNombre) {
+        mostrarToast("Sesión actualizada con los permisos vigentes.", "info");
+      }
+    }
+  }
+  return { activa: true, motivo: null, session: sesionFinal };
+}
+
+function formatearFechaSesion(valor) {
+  if (!valor) return "Sin registro";
+  const d = new Date(valor);
+  if (Number.isNaN(d.getTime())) return String(valor);
+  return d.toLocaleString("es-BO");
+}
+
+function estadoSesionRemota(s) {
+  if (!s) return { texto: "Sin registro", color: "#64748b", bg: "#f8fafc", border: "#cbd5e1" };
+  if (s.activa === false) return { texto: "Cerrada", color: "#991b1b", bg: "#fef2f2", border: "#fecaca" };
+  const ms = Date.now() - new Date(s.ultimo_visto_at || s._actualizado || s.inicio_at || 0).getTime();
+  if (ms < 45000) return { texto: "Conectada", color: "#166534", bg: "#f0fdf4", border: "#bbf7d0" };
+  if (ms < 5 * 60 * 1000) return { texto: "Reciente", color: "#92400e", bg: "#fffbeb", border: "#fde68a" };
+  return { texto: "Sin señal", color: "#475569", bg: "#f8fafc", border: "#cbd5e1" };
+}
+
+async function renderizarSesionesActivasUI(forzarRemoto = false) {
+  const tbody = document.getElementById("tbody-sesiones-control");
+  if (!tbody) return;
+  const sesionActual = obtenerSesionActiva();
+  if (!sesionActual || !esUsuarioMaestro()) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">Disponible solo para administrador.</td></tr>`;
+    return;
+  }
+
+  let sesiones = [];
+  try {
+    const res = forzarRemoto ? await listarSesionesRemotas() : await listarSesionesRemotas();
+    sesiones = Array.isArray(res.data) ? res.data : [];
+    if (!res.ok && !sesiones.length) {
+      const local = localStorage.getItem("biomed_reb_sesiones");
+      sesiones = local ? JSON.parse(local) : [];
+    }
+  } catch (_) {
+    try { sesiones = JSON.parse(localStorage.getItem("biomed_reb_sesiones") || "[]"); } catch (_) { sesiones = []; }
+  }
+
+  sesiones.sort((a, b) => new Date(b.ultimo_visto_at || b.inicio_at || 0).getTime() - new Date(a.ultimo_visto_at || a.inicio_at || 0).getTime());
+  const visibles = sesiones.slice(0, 30);
+  if (!visibles.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">No hay sesiones registradas todavía.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = visibles.map(s => {
+    const estado = estadoSesionRemota(s);
+    const esActual = String(s.id) === String(sesionActual.sessionId);
+    const accion = s.activa === false
+      ? `<span style="font-size:11px; color:#64748b;">${escapeHtml(s.motivo_cierre || "cerrada")}</span>`
+      : `<button type="button" class="btn btn-sm" onclick="window.revocarSesionDispositivo('${escapeHtml(String(s.id || ""))}')"
+          style="font-size:11px; padding:3px 8px; background:${esActual ? '#fef2f2' : '#fff7ed'}; color:${esActual ? '#dc2626' : '#c2410c'}; border:1px solid ${esActual ? '#fecaca' : '#fed7aa'}; font-weight:600;">
+          ${esActual ? 'Cerrar esta sesión' : 'Cerrar sesión'}
+        </button>`;
+    return `
+      <tr style="border-bottom:1px solid #f1f5f9;">
+        <td>
+          <strong style="display:block; color:#0f172a; font-size:13px;">${escapeHtml(s.nombre || s.usuario || "Usuario")}</strong>
+          <span style="font-size:11px; color:#64748b; font-family:monospace;">@${escapeHtml(s.usuario || "")}${esActual ? " · este dispositivo" : ""}</span>
+        </td>
+        <td><span style="font-size:12px; color:#334155;">${escapeHtml(s.dispositivo || s.plataforma || "Dispositivo")}</span></td>
+        <td><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.inicio_at))}</span></td>
+        <td><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.ultimo_visto_at || s._actualizado))}</span></td>
+        <td><span class="badge-status" style="background:${estado.bg}; color:${estado.color}; border:1px solid ${estado.border}; font-weight:700;">${estado.texto}</span></td>
+        <td>${accion}</td>
+      </tr>`;
+  }).join("");
+}
+
+window.revocarSesionDispositivo = async function(sessionId) {
+  if (!sessionId) return;
+  const sesionActual = obtenerSesionActiva();
+  const esActual = String(sessionId) === String(sesionActual?.sessionId);
+  const confirmar = await mostrarModalConfirmacion({
+    tipo: "warning",
+    titulo: "Cerrar sesión de dispositivo",
+    subtitulo: "Control de sesiones activas",
+    mensaje: esActual
+      ? "¿Desea cerrar esta sesión en este dispositivo?"
+      : "¿Desea cerrar esta sesión remota? El dispositivo saldrá al recibir la sincronización o en la próxima verificación.",
+    textoConfirmar: "Sí, cerrar sesión",
+    textoCancelar: "Cancelar",
+    colorConfirmar: "#c2410c"
+  });
+  if (!confirmar) return;
+
+  if (esActual) {
+    await cerrarSesionRemotaActual("revocada");
+    manejarSesionRemotaInvalidada("revocada", sesionActual);
+    return;
+  }
+
+  const listado = await listarSesionesRemotas();
+  const sesiones = Array.isArray(listado.data) ? listado.data : [];
+  const target = sesiones.find(s => String(s.id) === String(sessionId));
+  if (!target) {
+    mostrarToast("No se encontró la sesión seleccionada.", "warning");
+    return;
+  }
+  const ahora = new Date().toISOString();
+  await guardarSesionRemota({ ...target, activa: false, motivo_cierre: "revocada", revocada_at: ahora, revocada_por: sesionActual?.usuario || "admin" });
+  addAuditLog("Seguridad / Acceso", "Sesión cerrada", `Sesión cerrada para @${target.usuario || "usuario"} (${target.dispositivo || "dispositivo"})`);
+  mostrarToast("Sesión marcada para cierre. Se aplicará al sincronizar/verificar.", "info");
+  renderizarSesionesActivasUI(true);
+};
+
+window.revocarMisOtrasSesiones = async function() {
+  const sesion = obtenerSesionActiva();
+  if (!sesion?.sessionId) return;
+  const confirmar = await mostrarModalConfirmacion({
+    tipo: "warning",
+    titulo: "Cerrar otras sesiones",
+    subtitulo: "Control de sesiones activas",
+    mensaje: "¿Desea cerrar sus otras sesiones activas y mantener solo este dispositivo?",
+    textoConfirmar: "Sí, cerrar otras sesiones",
+    textoCancelar: "Cancelar",
+    colorConfirmar: "#c2410c"
+  });
+  if (!confirmar) return;
+  const res = await revocarSesionesRemotas({ usuarioId: sesion.id, usuario: sesion.usuario, exceptoSessionId: sesion.sessionId, motivo: "revocada", revocadaPor: sesion.usuario });
+  addAuditLog("Seguridad / Acceso", "Revocación de sesiones", `Se cerraron otras sesiones de @${sesion.usuario}`);
+  mostrarToast(res.ok ? `Sesiones cerradas: ${res.afectadas || 0}.` : "No se pudo cerrar sesiones remotas.", res.ok ? "success" : "warning");
+  renderizarSesionesActivasUI(true);
+};
+
 async function manejarCerrarSesion() {
   const sesion = obtenerSesionActiva();
   const nombreUsuario = sesion ? sesion.nombre : "Usuario";
@@ -948,7 +1360,7 @@ async function manejarCerrarSesion() {
   const confirmar = await mostrarModalConfirmacion({
     tipo: "info",
     titulo: "Cerrar Sesión Activa",
-    subtitulo: "Seguridad y Control de Acceso BIOMED-REB",
+    subtitulo: "Seguridad y Control de Acceso AUDIMED",
     mensaje: `¿Desea cerrar la sesión de "${nombreUsuario}" y regresar a la pantalla de acceso?`,
     textoConfirmar: "Sí, Cerrar Sesión",
     textoCancelar: "Permanecer Conectado",
@@ -956,12 +1368,12 @@ async function manejarCerrarSesion() {
   });
 
   if (confirmar) {
+    try { await cerrarSesionRemotaActual("logout"); } catch (_) {}
+    detenerMonitoreoSesionRemota();
     cerrarSesion();
     desactivarModoEliminacionMasiva();
-    aplicarPermisosEliminacion();
+    limpiarUsuarioAutenticadoUI();
     try { cargarInventario({ soloTabla: true }); } catch (_) {}
-    const btnTopCtrl = document.getElementById("btn-topbar-panel-control");
-    if (btnTopCtrl) btnTopCtrl.style.display = "none";
     cambiarPestana("tab-inicio");
 
     const overlay = document.getElementById("auth-login-overlay");
@@ -1070,6 +1482,7 @@ function escapeHtml(str) {
 }
 
 function renderizarPanelControlMaestro() {
+  renderizarEstadoSesionActual(obtenerSesionActiva());
   const usuarios = obtenerListaUsuarios();
 
   const total = usuarios.length;
@@ -1088,6 +1501,7 @@ function renderizarPanelControlMaestro() {
   if (kpiLec) kpiLec.innerText = lectura;
 
   renderizarTablaUsuariosControl(usuarios);
+  renderizarSesionesActivasUI(false);
 
   const filtroSelect = document.getElementById("filtro-modulo-auditoria");
   renderizarTablaAuditoriaControl(filtroSelect ? filtroSelect.value : "");
@@ -1128,7 +1542,16 @@ function renderizarTablaUsuariosControl(usuarios = null) {
 
     let accionesHtml = "";
     if (esMaestroPrincipal) {
-      accionesHtml = `<span style="font-size: 11px; color: #980433; font-weight: 700; background: #fdf2f8; padding: 4px 8px; border-radius: 6px; border: 1px solid #fbcfe8;">Protegido</span>`;
+      accionesHtml = `
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap:wrap;">
+          <span style="font-size: 11px; color: #980433; font-weight: 700; background: #fdf2f8; padding: 4px 8px; border-radius: 6px; border: 1px solid #fbcfe8;">Protegido</span>
+          <button type="button" class="btn btn-sm" onclick="window.confirmarRevocarSesionesUsuario('${u.id}')"
+            style="font-size: 11px; padding: 3px 8px; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 600;"
+            title="Cerrar sesiones activas de ${escapeHtml(u.nombre)} en otros dispositivos">
+            Cerrar sesiones
+          </button>
+        </div>
+      `;
     } else {
       const toggleText = u.estado === "activo" ? "Desactivar" : "Activar";
       const toggleColor = u.estado === "activo" ? "#dc2626" : "#16a34a";
@@ -1136,11 +1559,16 @@ function renderizarTablaUsuariosControl(usuarios = null) {
       const toggleBg = u.estado === "activo" ? "#fef2f2" : "#f0fdf4";
 
       accionesHtml = `
-        <div style="display: flex; align-items: center; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-sm" onclick="window.toggleEstadoUsuario('${u.id}')"
             style="font-size: 11px; padding: 3px 8px; background: ${toggleBg}; color: ${toggleColor}; border: 1px solid ${toggleBorder}; font-weight: 600;"
             title="${toggleText} cuenta de ${escapeHtml(u.nombre)}">
             ${toggleText}
+          </button>
+          <button type="button" class="btn btn-sm" onclick="window.confirmarRevocarSesionesUsuario('${u.id}')"
+            style="font-size: 11px; padding: 3px 8px; background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-weight: 600;"
+            title="Cerrar sesiones activas de ${escapeHtml(u.nombre)} en otros dispositivos">
+            Cerrar sesiones
           </button>
           <button type="button" class="btn btn-sm" onclick="window.confirmarEliminarUsuario('${u.id}')"
             style="font-size: 11px; padding: 3px 8px; background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; font-weight: 600;"
@@ -1258,20 +1686,30 @@ window.cambiarNivelAccesoUsuario = function(usuarioId, selectElement) {
   }
 };
 
-window.toggleEstadoUsuario = function(usuarioId) {
+window.toggleEstadoUsuario = async function(usuarioId) {
   const usuarios = obtenerListaUsuarios();
   const u = usuarios.find(x => x.id === usuarioId);
   if (!u) return;
   const nuevoEstado = u.estado === "activo" ? "inactivo" : "activo";
   const actualizado = cambiarEstadoUsuario(usuarioId, nuevoEstado);
   if (actualizado) {
+    if (nuevoEstado === "inactivo") {
+      try { await revocarSesionesRemotas({ usuarioId: actualizado.id, usuario: actualizado.usuario, motivo: "inactivo", revocadaPor: obtenerSesionActiva()?.usuario || "admin" }); } catch (_) {}
+    }
     addAuditLog(
       "Seguridad / Acceso",
       `Usuario ${nuevoEstado === "activo" ? "Activado" : "Desactivado"}`,
       `El usuario @${actualizado.usuario} (${actualizado.nombre}) fue marcado como ${nuevoEstado}`
     );
-    mostrarToast(`Usuario @${actualizado.usuario} marcado como ${nuevoEstado}.`);
+    mostrarToast(
+      nuevoEstado === "inactivo"
+        ? `Usuario @${actualizado.usuario} desactivado. Sus sesiones se cerrarán en otros dispositivos.`
+        : `Usuario @${actualizado.usuario} activado.`,
+      nuevoEstado === "inactivo" ? "warning" : "success"
+    );
+    sincronizarSesionActivaUI({ mostrarAviso: false });
     renderizarPanelControlMaestro();
+    renderizarSesionesActivasUI(true);
   }
 };
 
@@ -1287,14 +1725,15 @@ window.confirmarEliminarUsuario = async function(usuarioId) {
   const confirmar = await mostrarModalConfirmacion({
     tipo: "peligro",
     titulo: "Eliminar Usuario Hospitalario",
-    subtitulo: "Seguridad y Control de Acceso BIOMED-REB",
-    mensaje: `¿Está seguro de revocar y eliminar permanentemente las credenciales de "${target.nombre}" (@${target.usuario})?`,
+    subtitulo: "Seguridad y Control de Acceso AUDIMED",
+    mensaje: `¿Está seguro de revocar y eliminar permanentemente las credenciales de "${target.nombre}" (@${target.usuario})? Si la cuenta está abierta en otro dispositivo, su sesión se cerrará automáticamente al recibir la sincronización o la verificación periódica.`,
     textoConfirmar: "Sí, Eliminar Usuario",
     textoCancelar: "Cancelar",
     colorConfirmar: "#dc2626"
   });
 
   if (confirmar) {
+    try { await revocarSesionesRemotas({ usuarioId: target.id, usuario: target.usuario, motivo: "eliminado", revocadaPor: obtenerSesionActiva()?.usuario || "admin" }); } catch (_) {}
     const ok = eliminarUsuario(usuarioId);
     if (ok) {
       addAuditLog(
@@ -1302,10 +1741,46 @@ window.confirmarEliminarUsuario = async function(usuarioId) {
         "Eliminación de Usuario",
         `Usuario @${target.usuario} (${target.nombre}) eliminado del sistema`
       );
-      mostrarToast(`Usuario @${target.usuario} eliminado exitosamente.`);
+      mostrarToast(`Usuario @${target.usuario} eliminado. Sus sesiones activas se cerrarán en otros dispositivos.`);
+      sincronizarSesionActivaUI({ mostrarAviso: false });
       renderizarPanelControlMaestro();
+      renderizarSesionesActivasUI(true);
     }
   }
+};
+
+window.confirmarRevocarSesionesUsuario = async function(usuarioId) {
+  const usuarios = obtenerListaUsuarios();
+  const target = usuarios.find(u => u.id === usuarioId);
+  if (!target) return;
+
+  const esSesionActual = obtenerSesionActiva()?.id === target.id || obtenerSesionActiva()?.usuario === target.usuario;
+  const confirmar = await mostrarModalConfirmacion({
+    tipo: "warning",
+    titulo: "Cerrar sesiones del usuario",
+    subtitulo: "Control de sesiones activas",
+    mensaje: esSesionActual
+      ? `¿Desea cerrar las sesiones activas de "${target.nombre}" (@${target.usuario})? Esta sesión también se cerrará en este dispositivo.`
+      : `¿Desea cerrar las sesiones activas de "${target.nombre}" (@${target.usuario}) en otros dispositivos? El usuario deberá volver a iniciar sesión.`,
+    textoConfirmar: "Sí, cerrar sesiones",
+    textoCancelar: "Cancelar",
+    colorConfirmar: "#c2410c"
+  });
+
+  if (!confirmar) return;
+  const actualizado = revocarSesionesUsuario(usuarioId);
+  if (!actualizado) return;
+  try { await revocarSesionesRemotas({ usuarioId: target.id, usuario: target.usuario, motivo: "revocada", revocadaPor: obtenerSesionActiva()?.usuario || "admin" }); } catch (_) {}
+
+  addAuditLog(
+    "Seguridad / Acceso",
+    "Revocación de sesiones",
+    `Se cerraron las sesiones activas de @${actualizado.usuario} (${actualizado.nombre})`
+  );
+  sincronizarSesionActivaUI({ mostrarAviso: false });
+  renderizarPanelControlMaestro();
+  renderizarSesionesActivasUI(true);
+  mostrarToast(`Sesiones de @${actualizado.usuario} cerradas. Los otros dispositivos saldrán al sincronizarse o verificarse.`, "info");
 };
 
 function inicializarUI() {
@@ -1675,9 +2150,19 @@ function inicializarUI() {
   // ------------------------------------------------------------------------
   // Panel de Control Maestro y Auditoría
   // ------------------------------------------------------------------------
-  document.getElementById("btn-refrescar-panel-control")?.addEventListener("click", () => {
+  document.getElementById("btn-refrescar-panel-control")?.addEventListener("click", async () => {
     renderizarPanelControlMaestro();
+    await renderizarSesionesActivasUI(true);
     mostrarToast("Datos del Panel de Control actualizados.");
+  });
+
+  document.getElementById("btn-refrescar-sesiones")?.addEventListener("click", async () => {
+    await renderizarSesionesActivasUI(true);
+    mostrarToast("Sesiones actualizadas.");
+  });
+
+  document.getElementById("btn-cerrar-otras-sesiones-propias")?.addEventListener("click", async () => {
+    await window.revocarMisOtrasSesiones?.();
   });
 
   document.getElementById("filtro-modulo-auditoria")?.addEventListener("change", (e) => {

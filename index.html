@@ -280,19 +280,61 @@
         </div>
       </div>
 
+      <div class="control-admin-banner" id="session-status-panel" style="margin-top: 18px; display:block;">
+        <div>
+          <span class="page-eyebrow">Sesión actual</span>
+          <h2 class="page-title" style="font-size: 18px;">Sesión actual en este dispositivo</h2>
+          <p class="page-subtitle">Aquí se muestra la cuenta activa y sus permisos vigentes.</p>
+        </div>
+      </div>
+
+      <div class="card-box" id="panel-sesiones-activas">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">Sesiones activas y dispositivos</span>
+            <p class="inventario-subtitle">Dispositivos con sesión registrada. El cierre remoto se aplica al recibir sincronización o en la verificación periódica.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="btn-refrescar-sesiones">Actualizar sesiones</button>
+            <button type="button" class="btn btn-sm" id="btn-cerrar-otras-sesiones-propias" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-weight:600;">Cerrar mis otras sesiones</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table-inventario">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Dispositivo</th>
+                <th>Inicio</th>
+                <th>Última señal</th>
+                <th>Estado</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-sesiones-control">
+              <tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">Cargando sesiones...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <!-- APARTADO 1: LISTA DE USUARIOS Y NIVEL DE ACCESO -->
       <div class="card-box">
         <div class="card-title">
           <div>
             <span class="inventario-title-main" data-tooltip-badge data-tooltip-title="Cuentas y permisos"
-              data-tooltip="Asigne permisos claros: edición completa, uso diario o solo consulta. También puede suspender cuentas."><a href="#"
+              data-tooltip="Asigne permisos claros: edición completa, uso diario o solo consulta. También puede suspender cuentas o cerrar sus sesiones activas en otros dispositivos."><a href="#"
                 data-glosario-termino="Edición completa" style="color: inherit; text-decoration: none;">¿Qué significa cada nivel?</a>
               &nbsp; Cuentas del hospital</span>
-            <p class="inventario-subtitle">Edición completa · Uso diario · Solo consulta</p>
+            <p class="inventario-subtitle">Edición completa · Uso diario · Solo consulta · Control de sesiones</p>
           </div>
           <button type="button" class="btn btn-primary" id="btn-abrir-modal-nuevo-usuario">
             + Registrar nuevo usuario
           </button>
+        </div>
+
+        <div style="margin: 0 0 14px; padding: 10px 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; color: #1e3a8a; font-size: 12px; line-height: 1.5;">
+          <strong>Control de sesión:</strong> si eliminas o desactivas una cuenta, su sesión se cerrará automáticamente en otros dispositivos cuando reciban la sincronización. También puedes usar <strong>Cerrar sesiones</strong> para obligar a volver a iniciar sesión sin eliminar la cuenta.
         </div>
 
         <div class="table-responsive">

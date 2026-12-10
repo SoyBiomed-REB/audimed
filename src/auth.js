@@ -230,16 +230,9 @@ export function actualizarNivelAccesoUsuario(usuarioId, nuevoNivel) {
 
   // Si el usuario modificado coincide con la sesión activa, actualizar la sesión de inmediato
   try {
-    const rawSes = sessionStorage.getItem(STORAGE_SESSION_KEY) || localStorage.getItem(STORAGE_SESSION_KEY);
-    if (rawSes) {
-      const ses = JSON.parse(rawSes);
-      if (ses && (ses.id === usuarioId || ses.usuario === usuarioId)) {
-        ses.nivelAcceso = nuevoNivel;
-        sessionStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(ses));
-        if (localStorage.getItem(STORAGE_SESSION_KEY)) {
-          localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(ses));
-        }
-      }
+    const ses = obtenerSesionActiva();
+    if (ses && (ses.id === usuarioId || ses.usuario === usuarioId)) {
+      registrarSesion(usuarios[index], !!ses.recordar, { fechaInicio: ses.fechaInicio || new Date().toISOString() });
     }
   } catch (_) {}
 
@@ -260,8 +253,60 @@ export function cambiarEstadoUsuario(usuarioId, nuevoEstado) {
   }
 
   usuarios[index].estado = nuevoEstado;
+  if (nuevoEstado === "inactivo") {
+    usuarios[index].sessionVersion = Number(usuarios[index].sessionVersion || 0) + 1;
+  }
   guardarListaUsuarios(usuarios);
   return usuarios[index];
+}
+
+/**
+ * Revoca las sesiones activas de un usuario incrementando su version de sesion.
+ * La sesion actual en otro dispositivo se cerrara al recibir la actualizacion.
+ */
+export function revocarSesionesUsuario(usuarioId) {
+  const usuarios = obtenerListaUsuarios();
+  const index = usuarios.findIndex(u => u.id === usuarioId || u.usuario === usuarioId);
+  if (index === -1) return null;
+  usuarios[index].sessionVersion = Number(usuarios[index].sessionVersion || 0) + 1;
+  guardarListaUsuarios(usuarios);
+  return usuarios[index];
+}
+
+/**
+ * Valida la sesion activa contra la lista actual de usuarios.
+ * Si la cuenta fue eliminada, desactivada o su sesion fue revocada, devuelve un motivo.
+ */
+export function validarSesionActivaContraUsuarios() {
+  const session = obtenerSesionActiva();
+  if (!session) return { valida: false, motivo: "sin_sesion", session: null, usuario: null };
+
+  const usuarios = obtenerListaUsuarios();
+  const target = usuarios.find(u => String(u.id) === String(session.id) || String(u.usuario || "").toLowerCase() === String(session.usuario || "").toLowerCase());
+  if (!target) return { valida: false, motivo: "eliminado", session, usuario: null };
+
+  const estado = String(target.estado || "activo").toLowerCase();
+  if (estado !== "activo") return { valida: false, motivo: "inactivo", session, usuario: target };
+
+  const versionSesion = Number(session.sessionVersion || 0);
+  const versionUsuario = Number(target.sessionVersion || 0);
+  if (versionSesion !== versionUsuario) {
+    return { valida: false, motivo: "revocada", session, usuario: target };
+  }
+
+  return { valida: true, motivo: null, session, usuario: target };
+}
+
+/**
+ * Sincroniza la sesion activa con el perfil actual del usuario.
+ */
+export function refrescarSesionActivaDesdeUsuarios() {
+  const validacion = validarSesionActivaContraUsuarios();
+  if (!validacion.valida || !validacion.usuario) return validacion;
+  const sesion = validacion.session;
+  const perfil = validacion.usuario;
+  registrarSesion(perfil, !!sesion.recordar, { fechaInicio: sesion.fechaInicio || new Date().toISOString(), sessionId: sesion.sessionId || null });
+  return { ...validacion, session: obtenerSesionActiva() };
 }
 
 /**
@@ -287,6 +332,7 @@ export function crearUsuarioNuevo({ usuario, clave, nombre, cargo, rol = "person
     nivelAcceso: nivelAcceso || "operativo",
     estado: "activo",
     ultimoAcceso: "Recién creado",
+    sessionVersion: 0,
     esInmutable: false
   };
 
@@ -387,14 +433,24 @@ export function iniciarSesion({ usuario = "", clave = "", recordar = false }) {
   };
 }
 
+function generarIdSesion() {
+  try {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  } catch (_) {}
+  return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /**
  * Guarda la sesión en el almacenamiento correspondiente
  */
-function registrarSesion(perfil, recordar = false) {
+function registrarSesion(perfil, recordar = false, opciones = {}) {
   const nivel = perfil.nivelAcceso || (perfil.rol === "maestro" ? "editable" : "operativo");
   const configNivel = NIVELES_ACCESO[nivel] || NIVELES_ACCESO.operativo;
+  const fechaInicio = opciones.fechaInicio || new Date().toISOString();
+  const sessionId = opciones.sessionId || perfil.sessionId || generarIdSesion();
 
   const sessionData = {
+    sessionId,
     id: perfil.id,
     usuario: perfil.usuario,
     nombre: perfil.nombre,
@@ -405,6 +461,7 @@ function registrarSesion(perfil, recordar = false) {
     nombreNivel: configNivel.nombre,
     color: perfil.rol === "maestro" ? "#980433" : "#0284c7",
     icono: perfil.rol === "maestro" ? "crown" : "user",
+    sessionVersion: Number(perfil.sessionVersion || 0),
     permisos: {
       puedeEliminar: perfil.rol === "maestro" || nivel === "editable",
       puedeEditarManual: nivel !== "lectura",
@@ -415,7 +472,7 @@ function registrarSesion(perfil, recordar = false) {
       esSuperusuario: perfil.rol === "maestro"
     },
     recordar: !!recordar,
-    fechaInicio: new Date().toISOString()
+    fechaInicio
   };
 
   try {
