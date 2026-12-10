@@ -3312,6 +3312,7 @@ function abrirModalEquipo(eq = null) {
   document.getElementById("modal-eq-cod-bio").value = eq?.codigo_biomedico || "";
   document.getElementById("modal-eq-nombre").value = eq?.nombre || "";
   document.getElementById("modal-eq-marca").value = eq?.fabricante || "";
+  document.getElementById("modal-eq-pais-fabricacion").value = eq?.pais_fabricacion || eq?.paisFabricacion || "";
   document.getElementById("modal-eq-modelo").value = eq?.modelo || "";
   document.getElementById("modal-eq-serie").value = eq?.serie || "";
   const servicioInicial = eq?.servicio_clinico || (eq ? extraerAreaEquipo(eq) : "") || "General";
@@ -3320,7 +3321,35 @@ function abrirModalEquipo(eq = null) {
   document.getElementById("modal-eq-ubicacion").value = ubicacionInicial;
   document.getElementById("modal-eq-costo").value = eq?.costo_adquisicion || 0;
   document.getElementById("modal-eq-vida-util").value = eq?.vida_util_estimada || (eq?.nombre ? resolverVidaUtilOficial(eq.nombre) : 10);
-  document.getElementById("modal-eq-ano").value = eq?.ano_fabricacion || 2015;
+  document.getElementById("modal-eq-ano").value = eq?.ano_fabricacion ?? new Date().getFullYear();
+  document.getElementById("modal-eq-fecha-adquisicion").value = normalizarFechaISO(eq?.fecha_adquisicion || "", { modoFecha: true }) || "";
+  document.getElementById("modal-eq-fecha-adquisicion").onchange = () => {
+    const fecha = document.getElementById("modal-eq-fecha-adquisicion").value;
+    if (fecha.slice(0, 4)) document.getElementById("modal-eq-ano").value = Number(fecha.slice(0, 4));
+  };
+  const voltajeOriginal = String(eq?.voltaje_entrada ?? eq?.voltaje ?? eq?.voltaje_entrada_v ?? "");
+  const voltajeSeparado = eq?.voltaje_valor != null && String(eq.voltaje_valor) !== ""
+    ? { valor: String(eq.voltaje_valor), unidad: eq.voltaje_unidad || eq.unidad_voltaje || "V" }
+    : voltajeOriginal
+      ? (() => {
+          const m = voltajeOriginal.match(/^\s*([+-]?\d+(?:[.,]\d+)?)\s*(VAC|VDC|V)\s*$/i);
+          return m ? { valor: m[1].replace(",", "."), unidad: m[2].toUpperCase() } : null;
+        })()
+      : null;
+  document.getElementById("modal-eq-voltaje-valor").value = voltajeSeparado?.valor || "";
+  document.getElementById("modal-eq-voltaje-unidad").value = voltajeSeparado?.unidad || "V";
+  const conAccesorios = eq?.con_accesorios ?? eq?.tiene_accesorios ?? eq?.accesorios_incluidos_confirmados;
+  document.getElementById("modal-eq-con-accesorios").value =
+    conAccesorios === true || conAccesorios === "sí" || conAccesorios === "si" || conAccesorios === "Sí" || conAccesorios === "Si" || conAccesorios === "si" || conAccesorios === "SI"
+      ? "si"
+      : conAccesorios === false || conAccesorios === "no" || conAccesorios === "No" || conAccesorios === "NO"
+        ? "no"
+        : conAccesorios === "sin_verificar" || conAccesorios === "sin verificar" ? "sin_verificar" : "sin_verificar";
+  document.getElementById("modal-eq-accesorios-incluidos").value =
+    typeof eq?.accesorios_incluidos === "string" ? eq.accesorios_incluidos :
+    Array.isArray(eq?.accesorios_incluidos) ? eq.accesorios_incluidos.join(", ") :
+    typeof eq?.accesorios === "string" ? eq.accesorios :
+    Array.isArray(eq?.accesorios) ? eq.accesorios.join(", ") : "";
   document.getElementById("modal-eq-estado-op").value = eq?.estado_operativo || "A: Operativo";
 
   actualizarDatalistNombres();
@@ -3396,6 +3425,10 @@ async function guardarEquipoDesdeModal() {
   }
 
   const idVal = document.getElementById("modal-eq-id").value;
+  const anioFabricacionActual = parseInt(document.getElementById("modal-eq-ano").value) || 2015;
+  const anioFabricacion = document.getElementById("modal-eq-fecha-adquisicion").value
+    ? parseInt(document.getElementById("modal-eq-fecha-adquisicion").value.slice(0, 4))
+    : anioFabricacionActual;
   const servicioClinico = document.getElementById("modal-eq-servicio").value.trim();
   const ubicacionEspecifica = document.getElementById("modal-eq-ubicacion").value.trim();
   const eqData = {
@@ -3405,6 +3438,7 @@ async function guardarEquipoDesdeModal() {
     codigo_biomedico: document.getElementById("modal-eq-cod-bio").value.trim(),
     nombre: nom,
     fabricante: document.getElementById("modal-eq-marca").value.trim(),
+    pais_fabricacion: document.getElementById("modal-eq-pais-fabricacion").value.trim(),
     modelo: document.getElementById("modal-eq-modelo").value.trim(),
     serie: document.getElementById("modal-eq-serie").value.trim(),
     servicio_clinico: servicioClinico,
@@ -3414,7 +3448,12 @@ async function guardarEquipoDesdeModal() {
     area: servicioClinico || ubicacionEspecifica || "General",
     costo_adquisicion: parseFloat(document.getElementById("modal-eq-costo").value || 0),
     vida_util_estimada: parseFloat(document.getElementById("modal-eq-vida-util").value || 10),
-    ano_fabricacion: parseInt(document.getElementById("modal-eq-ano").value || 2015),
+    ano_fabricacion: anioFabricacion,
+    fecha_adquisicion: document.getElementById("modal-eq-fecha-adquisicion").value || null,
+    voltaje_valor: document.getElementById("modal-eq-voltaje-valor").value === "" ? null : Number(document.getElementById("modal-eq-voltaje-valor").value),
+    voltaje_unidad: document.getElementById("modal-eq-voltaje-unidad").value,
+    con_accesorios: document.getElementById("modal-eq-con-accesorios").value,
+    accesorios_incluidos: document.getElementById("modal-eq-accesorios-incluidos").value.trim(),
     estado_operativo: document.getElementById("modal-eq-estado-op").value
   };
 
@@ -5365,6 +5404,39 @@ export function verDetalleEquipo(id) {
           </svg>
           Identificación Institucional & Ubicación
         </h4>
+        ${(() => {
+          const paisFabricacion = eq.pais_fabricacion || eq.paisFabricacion || eq.pais || "No registrado";
+          const fechaAdquisicionRaw = eq.fecha_adquisicion || eq.fecha_compra || eq.fecha_compra_adquisicion || "";
+          let fechaAdquisicion = "No registrada";
+          if (fechaAdquisicionRaw) {
+            const fechaISO = normalizarFechaISO(fechaAdquisicionRaw, { modoFecha: true });
+            fechaAdquisicion = fechaISO
+              ? (() => { const [y, m, d] = fechaISO.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("es-BO", { year: "numeric", month: "long", day: "numeric" }); })()
+              : String(fechaAdquisicionRaw);
+          }
+          const voltajeValor = eq.voltaje_valor ?? eq.voltaje_entrada ?? eq.voltaje ?? eq.voltaje_entrada_v ?? "";
+          const voltajeUnidad = eq.voltaje_unidad || eq.unidad_voltaje || "";
+          const voltaje = voltajeValor !== "" && voltajeValor != null
+            ? `${voltajeValor} ${voltajeUnidad || (typeof voltajeValor === "string" ? "" : "V")}`.trim()
+            : "No registrado";
+          const conAccesoriosRaw = eq.con_accesorios ?? eq.tiene_accesorios ?? eq.accesorios_incluidos_confirmados;
+          const conAccesorios = conAccesoriosRaw === true || conAccesoriosRaw === "si" || conAccesoriosRaw === "sí" || conAccesoriosRaw === "Sí" || conAccesoriosRaw === "Si" || conAccesoriosRaw === "SI"
+            ? "Sí"
+            : conAccesoriosRaw === false || conAccesoriosRaw === "no" || conAccesoriosRaw === "No" || conAccesoriosRaw === "NO"
+              ? "No"
+              : "Sin verificar";
+          const accesoriosIncluidos = Array.isArray(eq.accesorios_incluidos)
+            ? eq.accesorios_incluidos.filter(Boolean).join(", ")
+            : eq.accesorios_incluidos || eq.accesorios_lista || eq.lista_accesorios || eq.accesorios_detalle ||
+              (Array.isArray(eq.accesorios) ? eq.accesorios.filter(Boolean).join(", ") : typeof eq.accesorios === "string" ? eq.accesorios : "");
+          return `<div class="detail-info-grid" style="margin-bottom: 14px;" aria-label="Datos adicionales de fabricación">
+            <div class="detail-info-cell"><span class="detail-cell-label">País de Fabricación:</span><strong class="detail-cell-value">${paisFabricacion}</strong></div>
+            <div class="detail-info-cell"><span class="detail-cell-label">Fecha Exacta de Adquisición:</span><strong class="detail-cell-value">${fechaAdquisicion}</strong></div>
+            <div class="detail-info-cell"><span class="detail-cell-label">Voltaje de Entrada:</span><strong class="detail-cell-value">${voltaje}</strong></div>
+            <div class="detail-info-cell"><span class="detail-cell-label">Con Accesorios:</span><strong class="detail-cell-value">${conAccesorios}</strong></div>
+            <div class="detail-info-cell"><span class="detail-cell-label">Accesorios Incluidos:</span><strong class="detail-cell-value">${accesoriosIncluidos || "No registrado"}</strong></div>
+          </div>`;
+        })()}
         <div class="detail-info-grid">
           <div class="detail-info-cell">
             <span class="detail-cell-label">Código Institucional:</span>

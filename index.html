@@ -2822,6 +2822,10 @@
             <input type="text" id="modal-eq-marca">
           </div>
           <div class="form-group">
+            <label for="modal-eq-pais-fabricacion">País de Fabricación <span style="color: #64748b; font-weight: 400;">(opcional)</span></label>
+            <input type="text" id="modal-eq-pais-fabricacion" autocomplete="country-name" placeholder="Ej. Estados Unidos, Alemania, China...">
+          </div>
+          <div class="form-group">
             <label>Modelo</label>
             <input type="text" id="modal-eq-modelo">
           </div>
@@ -2854,10 +2858,37 @@
             <input type="number" id="modal-eq-vida-util" value="10">
           </div>
           <div class="form-group">
-            <label data-tooltip-badge data-tooltip-title="Año de Fabricación"
+            <label for="modal-eq-ano" data-tooltip-badge data-tooltip-title="Año de Fabricación"
               data-tooltip="Año original de manufactura o instalación empleado para calcular la antigüedad real (ER).">Año
               de Fabricación</label>
-            <input type="number" id="modal-eq-ano" value="2015">
+            <input type="number" id="modal-eq-ano" value="2015" min="1900" step="1">
+          </div>
+          <div class="form-group">
+            <label for="modal-eq-fecha-adquisicion">Fecha Exacta de Adquisición <span style="color: #64748b; font-weight: 400;">(día, mes y año; opcional)</span></label>
+            <input type="date" id="modal-eq-fecha-adquisicion">
+          </div>
+          <div class="form-group">
+            <label for="modal-eq-voltaje-valor">Voltaje de Entrada <span style="color: #64748b; font-weight: 400;">(opcional)</span></label>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 0.55fr); gap: 8px;">
+              <input type="number" id="modal-eq-voltaje-valor" min="0" step="0.01" inputmode="decimal" placeholder="Ej. 220">
+              <select id="modal-eq-voltaje-unidad" aria-label="Unidad de voltaje">
+                <option value="V" selected>V</option>
+                <option value="VAC">VAC</option>
+                <option value="VDC">VDC</option>
+              </select>
+            </div>
+          </div>
+          <fieldset style="border: 0; padding: 0; margin: 0; min-width: 0;" class="form-group">
+            <legend style="margin-bottom: 5px;">Con Accesorios <span style="color: #64748b; font-weight: 400;">(opcional)</span></legend>
+            <select id="modal-eq-con-accesorios" aria-label="Con accesorios">
+              <option value="sin_verificar" selected>Sin verificar</option>
+              <option value="si">Sí</option>
+              <option value="no">No</option>
+            </select>
+          </fieldset>
+          <div class="form-group" style="grid-column: 1 / -1;">
+            <label for="modal-eq-accesorios-incluidos">Accesorios Incluidos <span style="color: #64748b; font-weight: 400;">(opcional)</span></label>
+            <textarea id="modal-eq-accesorios-incluidos" rows="2" placeholder="Indique los accesorios que incluye, si corresponde."></textarea>
           </div>
           <div class="form-group">
             <label data-tooltip-badge data-tooltip-title="Estado Operativo"
