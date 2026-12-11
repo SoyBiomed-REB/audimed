@@ -3905,7 +3905,7 @@ tr:hover td {
 }
 
 .auth-input-pwd {
-  padding-right: 46px;
+  padding-right: 52px !important;
 }
 
 .auth-input::placeholder {
@@ -3923,28 +3923,53 @@ tr:hover td {
   box-shadow: 0 0 0 3px rgba(135, 8, 47, 0.1);
 }
 
-.auth-pwd-toggle {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  transform: translateY(-50%);
+.auth-input-wrap-pwd {
+  position: relative;
+}
+
+.auth-input-wrap-pwd .auth-input {
+  padding-right: 52px !important;
+  position: relative;
+  z-index: 1;
+}
+
+.auth-input-wrap-pwd > .auth-pwd-toggle,
+button.auth-pwd-toggle#auth-pwd-toggle {
+  position: absolute !important;
+  top: 50% !important;
+  right: 8px !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
   background: transparent;
   border: none;
   color: #9ca3af;
   cursor: pointer;
-  padding: 0;
-  width: 34px;
-  height: 34px;
-  display: inline-flex;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  display: inline-flex !important;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
   transition: color 0.15s ease, background-color 0.15s ease;
-  z-index: 2;
+  z-index: 5 !important;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .auth-pwd-toggle:hover {
   color: #374151;
+  background: #f3f4f6;
+}
+
+.auth-pwd-toggle:focus-visible {
+  outline: 2px solid rgba(135, 8, 47, 0.35);
+  outline-offset: 1px;
 }
 
 .auth-options-row {
@@ -5414,6 +5439,18 @@ textarea:focus-visible { outline: 2px solid var(--brand, #980433); outline-offse
     max-width: 100% !important;
     font-size: 14px !important;
   }
+  .auth-input-wrap button.auth-pwd-toggle,
+  button.auth-pwd-toggle#auth-pwd-toggle {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+  }
   .btn, button {
     min-height: 40px;
   }
@@ -5463,6 +5500,19 @@ textarea:focus-visible { outline: 2px solid var(--brand, #980433); outline-offse
     font-size: 13px !important;
     padding: 8px 10px !important;
   }
+  .auth-input-wrap button.auth-pwd-toggle,
+  button.auth-pwd-toggle#auth-pwd-toggle {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+  }
   table {
     font-size: 10px;
   }
@@ -5481,6 +5531,20 @@ textarea:focus-visible { outline: 2px solid var(--brand, #980433); outline-offse
   button, .btn, a, [role="button"] {
     min-height: 44px;
     min-width: 44px;
+  }
+  .auth-input-wrap button.auth-pwd-toggle,
+  button.auth-pwd-toggle#auth-pwd-toggle {
+    min-width: 34px !important;
+    width: 34px !important;
+    max-width: 34px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    left: auto !important;
+    transform: translateY(-50%) !important;
   }
   input, select, textarea {
     font-size: 16px !important; /* prevents iOS zoom */

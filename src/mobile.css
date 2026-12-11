@@ -448,15 +448,25 @@
     padding: 0 14px;
     background: #fcfcfd;
   }
-  .auth-input-pwd {
-    padding-right: 46px;
+  .auth-input-pwd,
+  .auth-input-wrap-pwd .auth-input {
+    padding-right: 54px !important;
   }
   .auth-pwd-toggle {
-    right: 6px;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    z-index: 2;
+    position: absolute !important;
+    top: 50% !important;
+    right: 8px !important;
+    left: auto !important;
+    transform: translateY(-50%) !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    z-index: 5;
+    touch-action: manipulation;
   }
   .auth-options-row {
     margin-top: 0;
