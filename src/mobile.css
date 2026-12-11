@@ -280,7 +280,7 @@
   }
 }
 
-/* Inventario mvil: tarjetas + filtros */
+/* Inventario móvil: tarjetas + filtros */
 @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
   .inventario-table-wrap { display: none; }
   .inventario-cards-mobile { display: grid; gap: 12px; }
