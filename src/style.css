@@ -3905,7 +3905,7 @@ tr:hover td {
 }
 
 .auth-input-pwd {
-  padding-right: 38px;
+  padding-right: 46px;
 }
 
 .auth-input::placeholder {
@@ -3925,17 +3925,22 @@ tr:hover td {
 
 .auth-pwd-toggle {
   position: absolute;
+  top: 50%;
   right: 6px;
+  transform: translateY(-50%);
   background: transparent;
   border: none;
   color: #9ca3af;
   cursor: pointer;
-  padding: 6px;
-  display: flex;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  transition: color 0.15s ease;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+  z-index: 2;
 }
 
 .auth-pwd-toggle:hover {

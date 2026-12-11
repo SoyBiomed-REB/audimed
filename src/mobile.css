@@ -452,9 +452,11 @@
     padding-right: 46px;
   }
   .auth-pwd-toggle {
-    right: 8px;
-    width: 38px;
-    height: 38px;
+    right: 6px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    z-index: 2;
   }
   .auth-options-row {
     margin-top: 0;
