@@ -1284,15 +1284,15 @@ async function renderizarSesionesActivasUI(forzarRemoto = false) {
         </button>`;
     return `
       <tr style="border-bottom:1px solid #f1f5f9;">
-        <td>
+        <td data-label="Usuario">
           <strong style="display:block; color:#0f172a; font-size:13px;">${escapeHtml(s.nombre || s.usuario || "Usuario")}</strong>
           <span style="font-size:11px; color:#64748b; font-family:monospace;">@${escapeHtml(s.usuario || "")}${esActual ? " · este dispositivo" : ""}</span>
         </td>
-        <td><span style="font-size:12px; color:#334155;">${escapeHtml(s.dispositivo || s.plataforma || "Dispositivo")}</span></td>
-        <td><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.inicio_at))}</span></td>
-        <td><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.ultimo_visto_at || s._actualizado))}</span></td>
-        <td><span class="badge-status" style="background:${estado.bg}; color:${estado.color}; border:1px solid ${estado.border}; font-weight:700;">${estado.texto}</span></td>
-        <td>${accion}</td>
+        <td data-label="Dispositivo"><span style="font-size:12px; color:#334155;">${escapeHtml(s.dispositivo || s.plataforma || "Dispositivo")}</span></td>
+        <td data-label="Inicio"><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.inicio_at))}</span></td>
+        <td data-label="Última señal"><span style="font-size:11.5px; color:#64748b;">${escapeHtml(formatearFechaSesion(s.ultimo_visto_at || s._actualizado))}</span></td>
+        <td data-label="Estado"><span class="badge-status" style="background:${estado.bg}; color:${estado.color}; border:1px solid ${estado.border}; font-weight:700;">${estado.texto}</span></td>
+        <td data-label="Acción">${accion}</td>
       </tr>`;
   }).join("");
 }
@@ -2020,6 +2020,23 @@ function inicializarUI() {
     cargarInventario({ soloTabla: true });
   });
 
+  document.getElementById("btn-toggle-filtros-inventario")?.addEventListener("click", () => {
+    const panel = document.getElementById("panel-filtros-inventario");
+    const btn = document.getElementById("btn-toggle-filtros-inventario");
+    if (!panel) return;
+    const abrir = !panel.classList.contains("is-open");
+    panel.classList.toggle("is-open", abrir);
+    btn?.setAttribute("aria-expanded", String(abrir));
+  });
+  document.getElementById("btn-limpiar-filtros-inventario")?.addEventListener("click", () => {
+    const q = document.getElementById("filtro-buscar");
+    const g = document.getElementById("filtro-grupo");
+    if (q) q.value = "";
+    if (g) g.value = "";
+    window.seleccionarAreaFiltro?.("");
+    try { cargarInventario(); } catch (_) {}
+  });
+
   // Filtro rápido de áreas hospitalarias en la barra lateral
   document.getElementById("filtro-areas-input")?.addEventListener("input", () => {
     const allEquipos = getEquipos();
@@ -2679,6 +2696,33 @@ async function ejecutarEliminacionMasiva() {
   }
 }
 
+function renderizarChipsFiltrosInventario(q = "", grupo = "", area = "") {
+  const cont = document.getElementById("chips-filtros-inventario");
+  if (!cont) return;
+  const chips = [];
+  if (q) chips.push(`<button type="button" class="inv-chip" data-clear="q">Búsqueda: ${escapeHtml(q)} <span aria-hidden="true">×</span></button>`);
+  if (grupo) chips.push(`<button type="button" class="inv-chip" data-clear="grupo">Grupo: ${escapeHtml(grupo)} <span aria-hidden="true">×</span></button>`);
+  if (area) {
+    const nombre = document.getElementById("texto-area-activa-banner")?.innerText || area;
+    chips.push(`<button type="button" class="inv-chip" data-clear="area">Área: ${escapeHtml(nombre)} <span aria-hidden="true">×</span></button>`);
+  }
+  cont.innerHTML = chips.join("");
+  cont.onclick = (e) => {
+    const btn = e.target.closest("[data-clear]");
+    if (!btn) return;
+    const tipo = btn.getAttribute("data-clear");
+    if (tipo === "q") {
+      const i = document.getElementById("filtro-buscar"); if (i) i.value = "";
+    } else if (tipo === "grupo") {
+      const s = document.getElementById("filtro-grupo"); if (s) s.value = "";
+    } else if (tipo === "area") {
+      window.seleccionarAreaFiltro?.("");
+      return;
+    }
+    cargarInventario();
+  };
+}
+
 // INVENTARIO
 export function cargarInventario(options = {}) {
   try {
@@ -2778,10 +2822,13 @@ export function cargarInventario(options = {}) {
     }
 
     const tbody = document.getElementById("tbody-inventario");
+    const cards = document.getElementById("inventario-cards-mobile");
     if (!tbody) return;
 
     if (!equipos.length) {
       tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #94a3b8; padding: 24px;">No se encontraron equipos registrados que coincidan con la búsqueda.</td></tr>`;
+      if (cards) cards.innerHTML = `<div class="inventario-empty-mobile" style="padding:16px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">No se encontraron equipos registrados que coincidan con la búsqueda.</div>`;
+      renderizarChipsFiltrosInventario(q, grupo, area);
       return;
     }
 
@@ -2886,23 +2933,80 @@ export function cargarInventario(options = {}) {
       `;
     }).join("");
 
+    const cardsHtml = equiposAMostrar.map((eq, i) => {
+      let rebVal = eq.reb_resultado;
+      let grp = eq.grupo_prioridad;
+      let esEstimado = eq.es_estimado;
+      if (rebVal == null || !grp) {
+        const autoReb = calcularRebAutomaticoEquipo(eq);
+        rebVal = autoReb?.reb_resultado;
+        grp = autoReb?.grupo_prioridad || "G2";
+        esEstimado = autoReb ? autoReb.es_estimado : true;
+      }
+      const esModificado = !!eq.es_modificado_manual;
+      const antER = obtenerAntiguedadNumero(eq);
+      const costoNum = parsearCostoMoneda(eq.costo_adquisicion);
+      const codDisplay = eq.codigo_institucional || eq.codigo_patrimonial || eq.codigo_biomedico || eq.codigo || "S/C";
+      const marcaModelo = [eq.fabricante || eq.marca || "", eq.modelo || ""].filter(Boolean).join(" / ") || "Sin marca/modelo";
+      const idEquipo = String(eq.id);
+      const puedeEliminarIndividual = puedeEliminarEquipos();
+      const chkBulk = modoEliminacionMasiva
+        ? `<label class="inv-card-check" onclick="event.stopPropagation()"><input type="checkbox" class="chk-eliminar-eq" data-id="${idEquipo}" ${seleccionEliminacion.has(idEquipo) ? "checked" : ""}> Seleccionar</label>`
+        : "";
+      const foto = fotoDelEquipo(eq);
+      return `
+        <article class="inv-card inv-card-${grp}" onclick="window.verDetalleEquipo('${eq.id}')">
+          <div class="inv-card-top">
+            <div class="inv-card-media">${foto ? `<img src="${foto}" alt="" loading="lazy">` : `<div class="inv-card-media-empty">Sin foto</div>`}</div>
+            <div class="inv-card-main">
+              <div class="inv-card-head">
+                <span class="inv-card-code">${escapeHtml(String(codDisplay))}</span>
+                <span class="badge-priority badge-${grp}">${grp}</span>
+              </div>
+              <h4 class="inv-card-name">${escapeHtml(eq.nombre || "Equipo sin nombre")}</h4>
+              <p class="inv-card-meta">${escapeHtml(marcaModelo)}</p>
+              <p class="inv-card-meta">${escapeHtml(extraerAreaEquipo(eq))}</p>
+            </div>
+          </div>
+          <div class="inv-card-stats">
+            <span><strong>Antigüedad</strong> ${antER} años</span>
+            <span><strong>Costo</strong> Bs. ${costoNum.toLocaleString("es-BO")}</span>
+            <span><strong>Estado</strong> ${escapeHtml(eq.estado_operativo || "Sin dato")}</span>
+          </div>
+          <div class="inv-card-flags">
+            ${esModificado ? `<span class="badge-manual">Modificado manual</span>` : (esEstimado ? `<span class="badge-estimado">Estimado</span>` : ``)}
+            ${chkBulk}
+          </div>
+          <div class="inv-card-actions">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="event.stopPropagation(); window.verDetalleEquipo('${eq.id}')">Ver ficha</button>
+            ${puedeEliminarIndividual ? `<button type="button" class="btn btn-sm btn-danger" onclick="event.stopPropagation(); window.abrirModalEliminar('${eq.id}')">Eliminar</button>` : ``}
+          </div>
+        </article>`;
+    }).join("");
+
+    const paginador = debePaginar ? `
+      <div class="inventario-load-more">
+        <span>Mostrando los primeros 120 de <strong>${equipos.length}</strong> equipos.</span>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="window.cargarTodosEquiposInventario()">Cargar todos (${equipos.length})</button>
+      </div>` : "";
+
     if (debePaginar) {
       tbody.innerHTML = rowsHtml + `
         <tr id="tr-cargar-mas-inventario">
           <td colspan="9" style="text-align: center; padding: 14px; background: #f8fafc; border-top: 2px solid #e2e8f0;">
             <span style="font-size: 13px; color: #64748b; margin-right: 12px;">Mostrando los primeros 120 de <strong>${equipos.length}</strong> equipos registrados.</span>
             <button type="button" class="btn btn-sm btn-secondary" onclick="window.cargarTodosEquiposInventario()" style="display: inline-flex; align-items: center; gap: 6px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
               <span>Cargar todos los equipos (${equipos.length})</span>
             </button>
           </td>
         </tr>
       `;
+      if (cards) cards.innerHTML = cardsHtml + paginador;
     } else {
       tbody.innerHTML = rowsHtml;
+      if (cards) cards.innerHTML = cardsHtml;
     }
+    renderizarChipsFiltrosInventario(q, grupo, area);
   } catch (err) {
     console.error("Error al cargar inventario:", err);
     const tbody = document.getElementById("tbody-inventario");
@@ -3808,10 +3912,11 @@ function abrirModalEquipo(eq = null) {
   document.getElementById("modal-eq-vida-util").value = eq?.vida_util_estimada || (eq?.nombre ? resolverVidaUtilOficial(eq.nombre) : 10);
   document.getElementById("modal-eq-ano").value = eq?.ano_fabricacion ?? new Date().getFullYear();
   document.getElementById("modal-eq-fecha-adquisicion").value = normalizarFechaISO(eq?.fecha_adquisicion || "", { modoFecha: true }) || "";
-  document.getElementById("modal-eq-fecha-adquisicion").onchange = () => {
+  const syncFechaAdq = () => {
     const fecha = document.getElementById("modal-eq-fecha-adquisicion").value;
     if (fecha.slice(0, 4)) document.getElementById("modal-eq-ano").value = Number(fecha.slice(0, 4));
   };
+  document.getElementById("modal-eq-fecha-adquisicion").onchange = syncFechaAdq;
   const voltajeOriginal = String(eq?.voltaje_entrada ?? eq?.voltaje ?? eq?.voltaje_entrada_v ?? "");
   const voltajeSeparado = eq?.voltaje_valor != null && String(eq.voltaje_valor) !== ""
     ? { valor: String(eq.voltaje_valor), unidad: eq.voltaje_unidad || eq.unidad_voltaje || "V" }
@@ -3835,6 +3940,14 @@ function abrirModalEquipo(eq = null) {
     Array.isArray(eq?.accesorios_incluidos) ? eq.accesorios_incluidos.join(", ") :
     typeof eq?.accesorios === "string" ? eq.accesorios :
     Array.isArray(eq?.accesorios) ? eq.accesorios.join(", ") : "";
+
+  const syncAccesorios = () => {
+    const v = document.getElementById("modal-eq-con-accesorios")?.value;
+    const wrap = document.getElementById("wrap-accesorios-incluidos");
+    if (wrap) wrap.style.display = v === "si" ? "" : "none";
+  };
+  document.getElementById("modal-eq-con-accesorios").onchange = syncAccesorios;
+  syncAccesorios();
   document.getElementById("modal-eq-estado-op").value = eq?.estado_operativo || "A: Operativo";
 
   actualizarDatalistNombres();
@@ -5882,13 +5995,14 @@ export function verDetalleEquipo(id) {
 
       <!-- SECCIÓN 1: IDENTIFICACIÓN Y UBICACIÓN CLÍNICA -->
       <div class="detail-section-card">
-        <h4 class="detail-section-title">
+        <details open class="mobile-detail-details">
+        <summary class="mobile-section-summary"><h4 class="detail-section-title" style="margin:0;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
             <circle cx="12" cy="10" r="3"></circle>
           </svg>
           Identificación Institucional & Ubicación
-        </h4>
+        </h4></summary>
         ${(() => {
           const paisFabricacion = eq.pais_fabricacion || eq.paisFabricacion || eq.pais || "No registrado";
           const fechaAdquisicionRaw = eq.fecha_adquisicion || eq.fecha_compra || eq.fecha_compra_adquisicion || "";
@@ -5948,11 +6062,13 @@ export function verDetalleEquipo(id) {
             <span class="detail-cell-value">${eq.categoria || "Equipamiento Médico"}</span>
           </div>
         </div>
+        </details>
       </div>
 
       <!-- SECCIÓN 2: ESPECIFICACIONES TÉCNICAS Y OPERATIVAS -->
       <div class="detail-section-card">
-        <h4 class="detail-section-title">
+        <details class="mobile-detail-details">
+        <summary class="mobile-section-summary"><h4 class="detail-section-title" style="margin:0;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect>
             <rect x="9" y="9" width="6" height="6"></rect>
@@ -6001,11 +6117,13 @@ export function verDetalleEquipo(id) {
             <span class="detail-cell-value">${eq.fecha_instalacion || "—"}</span>
           </div>
         </div>
+        </details>
       </div>
 
       <!-- SECCIÓN 3: DOCUMENTOS Y ANEXOS VINCULADOS (UGEM) -->
       <div class="detail-section-card">
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+        <details class="mobile-detail-details">
+        <summary class="mobile-section-summary"><div style="display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;">
           <h4 class="detail-section-title" style="margin: 0;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
@@ -6013,6 +6131,7 @@ export function verDetalleEquipo(id) {
             </svg>
             Documentos Técnicos y Anexos Vinculados (UGEM)
           </h4>
+        </div></summary>
           ${(eq.documentos_vinculados?.hoja_vida || eq.documentos_vinculados?.ficha_tecnica || eq.documentos_vinculados?.contratos?.length || eq.documentos_vinculados?.repuestos?.length || eq.documentos_vinculados?.ordenes_servicio?.length || eq.documentos_vinculados?.registros_uso?.length) ? `
             <button type="button" class="btn btn-sm" id="btn-detalle-vincular-docs" style="font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
