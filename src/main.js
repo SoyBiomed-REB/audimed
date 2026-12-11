@@ -1118,12 +1118,38 @@ function renderizarEstadoSesionActual(usuario = null) {
 
 function aplicarUsuarioAutenticado(usuario, conToast = true) {
   const overlay = document.getElementById("auth-login-overlay");
+  const appMain = document.getElementById("app-main-content");
+  const topbar = document.getElementById("app-global-topbar");
+  const esIngresoReal = !!conToast;
+
   if (overlay) {
-    overlay.style.opacity = "0";
-    setTimeout(() => {
-      overlay.style.display = "none";
-      overlay.style.opacity = "1";
-    }, 200);
+    overlay.classList.remove("auth-entering");
+    if (esIngresoReal) {
+      overlay.classList.add("auth-leaving");
+      document.body.classList.add("app-entering");
+      appMain?.classList.add("app-entering");
+      topbar?.classList.add("app-entering");
+      // Revelar la app detrás mientras el login sale.
+      overlay.style.display = "flex";
+      overlay.style.opacity = "";
+      setTimeout(() => {
+        overlay.style.display = "none";
+        overlay.classList.remove("auth-leaving");
+        document.body.classList.remove("app-entering");
+        appMain?.classList.remove("app-entering");
+        topbar?.classList.remove("app-entering");
+        document.body.classList.add("app-entered");
+        setTimeout(() => document.body.classList.remove("app-entered"), 1400);
+      }, 820);
+    } else {
+      // Restauración de sesión: ocultar suave, sin espectáculo.
+      overlay.style.opacity = "0";
+      setTimeout(() => {
+        overlay.style.display = "none";
+        overlay.style.opacity = "";
+        overlay.classList.remove("auth-leaving");
+      }, 180);
+    }
   }
 
   // Actualizar la cápsula de usuario en la barra superior
@@ -1190,6 +1216,9 @@ function manejarSesionRemotaInvalidada(motivo, usuarioPrevio = null) {
   if (overlay) {
     overlay.style.display = "flex";
     overlay.style.opacity = "1";
+    overlay.classList.remove("auth-leaving");
+    overlay.classList.add("auth-entering");
+    setTimeout(() => overlay.classList.remove("auth-entering"), 450);
   }
   const mensajes = {
     eliminado: `${nombre} fue eliminada por el administrador. La sesión se cerró en este dispositivo.`,

@@ -407,6 +407,12 @@ body {
 
 .tab-content.active {
   display: block;
+  animation: tabReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes tabReveal {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 .workspace-page-header {
@@ -3671,6 +3677,108 @@ tr:hover td {
   background: #ffffff;
   overflow-y: auto;
   transition: opacity 0.2s ease, visibility 0.2s ease;
+  will-change: opacity, transform, filter;
+}
+
+.auth-login-overlay.auth-leaving {
+  animation: authOverlayOut 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+.auth-login-overlay.auth-leaving .auth-brand-panel {
+  animation: authBrandOut 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.auth-login-overlay.auth-leaving .auth-form-container {
+  animation: authFormOut 0.72s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.auth-login-overlay.auth-leaving .auth-accent-rule {
+  animation: authRuleOut 0.6s ease forwards;
+}
+.auth-login-overlay.auth-entering .auth-form-container {
+  animation: authFormIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes authOverlayOut {
+  0% { opacity: 1; transform: scale(1); filter: blur(0); }
+  55% { opacity: 1; transform: scale(1.01); filter: blur(0); }
+  100% { opacity: 0; transform: scale(1.035); filter: blur(10px); }
+}
+@keyframes authBrandOut {
+  0% { transform: translateX(0) scale(1); opacity: 1; }
+  100% { transform: translateX(-5%) scale(1.02); opacity: 0.92; }
+}
+@keyframes authFormOut {
+  0% { transform: translateY(0) scale(1); opacity: 1; filter: blur(0); }
+  100% { transform: translateY(16px) scale(0.985); opacity: 0; filter: blur(2px); }
+}
+@keyframes authRuleOut {
+  0% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(2.8); opacity: 0; }
+}
+@keyframes authFormIn {
+  0% { transform: translateY(10px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+/* Entrada del sistema después del login */
+body.app-entering .app-global-topbar {
+  animation: appRevealDown 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+body.app-entering #app-main-content {
+  animation: appRevealUp 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+body.app-entering .workspace-page-header {
+  animation: appHeroIn 1s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+body.app-entering .home-priority-panel {
+  animation: appCardIn 0.9s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+body.app-entering .home-module-card {
+  animation: appCardIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+body.app-entering .home-module-card:nth-child(1) { animation-delay: 0.22s; }
+body.app-entering .home-module-card:nth-child(2) { animation-delay: 0.28s; }
+body.app-entering .home-module-card:nth-child(3) { animation-delay: 0.34s; }
+body.app-entering .home-module-card:nth-child(4) { animation-delay: 0.40s; }
+body.app-entering .home-module-card:nth-child(5) { animation-delay: 0.46s; }
+body.app-entering .home-module-card:nth-child(6) { animation-delay: 0.52s; }
+
+body.app-entered .workspace-page-header,
+body.app-entered .home-priority-panel,
+body.app-entered .home-module-card {
+  animation: none;
+}
+
+@keyframes appRevealDown {
+  0% { opacity: 0; transform: translateY(-14px); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes appRevealUp {
+  0% { opacity: 0; transform: translateY(24px) scale(0.992); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes appHeroIn {
+  0% { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes appCardIn {
+  0% { opacity: 0; transform: translateY(22px) scale(0.985); box-shadow: 0 0 0 rgba(0,0,0,0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-login-overlay.auth-leaving,
+  .auth-login-overlay.auth-leaving .auth-brand-panel,
+  .auth-login-overlay.auth-leaving .auth-form-container,
+  .auth-login-overlay.auth-leaving .auth-accent-rule,
+  .auth-login-overlay.auth-entering .auth-form-container,
+  body.app-entering .app-global-topbar,
+  body.app-entering #app-main-content,
+  body.app-entering .workspace-page-header,
+  body.app-entering .home-priority-panel,
+  body.app-entering .home-module-card {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .auth-split-layout {
