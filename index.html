@@ -16,10 +16,27 @@
 
 <body>
 
+  <script>
+    try {
+      if (localStorage.getItem('biomed_reb_auth_session') || sessionStorage.getItem('biomed_reb_auth_session')) {
+        document.documentElement.classList.add('auth-session-restore');
+      }
+    } catch (_) {}
+  </script>
   <!-- ==========================================================================
        PANTALLA DE ACCESO Y AUTENTICACIÓN (LOGIN AUDIMED)
        ========================================================================== -->
   <div id="auth-login-overlay" class="auth-login-overlay">
+    <div id="auth-restore-splash" class="auth-restore-splash" aria-hidden="true">
+      <div class="auth-restore-card">
+        <div class="auth-restore-mark">
+          <img src="/LogoU1.png" alt="AUDIMED" class="auth-restore-logo" onerror="this.onerror=null;this.src='./LogoU1.png';">
+        </div>
+        <div class="auth-restore-brand">AUDIMED</div>
+        <div class="auth-restore-sub">Restaurando sesión segura…</div>
+        <div class="auth-restore-bar"><span></span></div>
+      </div>
+    </div>
     <div class="auth-split-layout">
       <!-- Panel Izquierdo: Identidad Institucional -->
       <aside class="auth-brand-panel">

@@ -918,6 +918,7 @@ function inicializarAutenticacion() {
       if (inputUser) inputUser.value = "";
       if (inputPwd) inputPwd.value = "";
       if (overlay) overlay.style.display = "flex";
+      document.documentElement.classList.remove("auth-session-restore");
       setTimeout(() => inputUser?.focus(), 250);
     } else {
       registrarSesionRemotaActiva("restaurar").then(async () => {
@@ -932,6 +933,7 @@ function inicializarAutenticacion() {
     if (inputUser) inputUser.value = "";
     if (inputPwd) inputPwd.value = "";
     if (overlay) overlay.style.display = "flex";
+    document.documentElement.classList.remove("auth-session-restore");
     setTimeout(() => inputUser?.focus(), 250);
   }
 }
@@ -1121,35 +1123,43 @@ function aplicarUsuarioAutenticado(usuario, conToast = true) {
   const appMain = document.getElementById("app-main-content");
   const topbar = document.getElementById("app-global-topbar");
   const esIngresoReal = !!conToast;
+  const overlayVisible = !!overlay && window.getComputedStyle(overlay).display !== "none";
+  const esRestoreInicial = overlayVisible && document.documentElement.classList.contains("auth-session-restore");
 
-  if (overlay) {
+  if (overlayVisible) {
     overlay.classList.remove("auth-entering");
-    if (esIngresoReal) {
+    if (esIngresoReal || esRestoreInicial) {
+      overlay.classList.add(esRestoreInicial ? "auth-restoring" : "auth-leaving");
       overlay.classList.add("auth-leaving");
       document.body.classList.add("app-entering");
       appMain?.classList.add("app-entering");
       topbar?.classList.add("app-entering");
-      // Revelar la app detrás mientras el login sale.
+      // Revelar la app detrás mientras el login/splash sale.
       overlay.style.display = "flex";
       overlay.style.opacity = "";
+      const duracion = esRestoreInicial ? 920 : 820;
       setTimeout(() => {
         overlay.style.display = "none";
-        overlay.classList.remove("auth-leaving");
+        overlay.classList.remove("auth-leaving", "auth-restoring");
         document.body.classList.remove("app-entering");
         appMain?.classList.remove("app-entering");
         topbar?.classList.remove("app-entering");
         document.body.classList.add("app-entered");
         setTimeout(() => document.body.classList.remove("app-entered"), 1400);
-      }, 820);
+        document.documentElement.classList.remove("auth-session-restore");
+      }, duracion);
     } else {
-      // Restauración de sesión: ocultar suave, sin espectáculo.
+      // Actualización silenciosa de sesión: no reproducir animación grande.
       overlay.style.opacity = "0";
       setTimeout(() => {
         overlay.style.display = "none";
         overlay.style.opacity = "";
-        overlay.classList.remove("auth-leaving");
+        overlay.classList.remove("auth-leaving", "auth-restoring");
+        document.documentElement.classList.remove("auth-session-restore");
       }, 180);
     }
+  } else {
+    document.documentElement.classList.remove("auth-session-restore");
   }
 
   // Actualizar la cápsula de usuario en la barra superior
@@ -1216,8 +1226,9 @@ function manejarSesionRemotaInvalidada(motivo, usuarioPrevio = null) {
   if (overlay) {
     overlay.style.display = "flex";
     overlay.style.opacity = "1";
-    overlay.classList.remove("auth-leaving");
+    overlay.classList.remove("auth-leaving", "auth-restoring");
     overlay.classList.add("auth-entering");
+    document.documentElement.classList.remove("auth-session-restore");
     setTimeout(() => overlay.classList.remove("auth-entering"), 450);
   }
   const mensajes = {

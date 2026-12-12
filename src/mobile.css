@@ -362,6 +362,15 @@
     background: linear-gradient(180deg, #7d062b 0%, #7d062b 180px, #f6f7f9 180px, #f6f7f9 100%);
     align-items: flex-start;
   }
+  html.auth-session-restore .auth-login-overlay {
+    background:
+      radial-gradient(700px 300px at 15% 10%, rgba(255,255,255,0.16), transparent 60%),
+      linear-gradient(165deg, #8a0830 0%, #6d0424 52%, #5a031d 100%);
+    align-items: center;
+  }
+  .auth-restore-brand { font-size: 30px; }
+  .auth-restore-mark { width: 76px; height: 76px; border-radius: 22px; }
+  .auth-restore-logo { width: 46px; height: 46px; }
   .auth-split-layout {
     min-height: 100dvh;
   }
