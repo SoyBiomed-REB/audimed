@@ -319,6 +319,7 @@
             <button type="button" class="btn btn-sm" id="btn-cerrar-otras-sesiones-propias" style="background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-weight:600;">Cerrar mis otras sesiones</button>
           </div>
         </div>
+        <div id="sesiones-permiso-aviso" role="status" style="display:none; margin: 0 0 12px; padding: 10px 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; color: #92400e; font-size: 12.5px; line-height: 1.5;"></div>
         <div class="table-responsive">
           <table class="table-inventario">
             <thead>
@@ -336,6 +337,25 @@
             </tbody>
           </table>
         </div>
+      </div>
+
+      <!-- RESPALDO Y RESTAURACIÓN DE DATOS -->
+      <div class="card-box" id="panel-respaldo-datos">
+        <div class="card-title">
+          <div>
+            <span class="inventario-title-main">Respaldo y restauración de datos</span>
+            <p class="inventario-subtitle">Descargue una copia completa del inventario, evaluaciones, anexos y cuentas. Úsela antes de importaciones masivas o cambios importantes.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="btn-descargar-respaldo">Descargar respaldo</button>
+            <button type="button" class="btn btn-sm" id="btn-restaurar-respaldo">Restaurar respaldo...</button>
+          </div>
+        </div>
+        <div style="padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; color: #475569; font-size: 12px; line-height: 1.55;">
+          El respaldo incluye equipos, evaluaciones, anexos, cuentas (con contraseñas cifradas), auditoría y escenarios. <strong>No incluye las fotografías</strong>, que permanecen en el almacenamiento local del equipo.
+        </div>
+        <input type="file" id="input-restaurar-respaldo" accept="application/json,.json" hidden>
+        <div id="respaldo-estado" role="status" aria-live="polite" style="display:none; margin-top:10px; padding:10px 12px; border-radius:10px; font-size:12.5px; line-height:1.5;"></div>
       </div>
 
       <!-- APARTADO 1: LISTA DE USUARIOS Y NIVEL DE ACCESO -->

@@ -40,13 +40,14 @@ import {
   notificarCambioPersistencia,
   obtenerCanalSincronizacion,
   hidratarFotosEquipos,
+  invalidarCacheEquipos,
   getEscenariosPagem,
   guardarEscenarioPagem
 } from "./storage.js";
 import { comprimirImagen, fotosDelEquipo, quitarFotosFuera } from "./fotoStorage.js";
 import { borrarFotosQuitadasX02, subirArchivoAX02 } from "./x02.js";
 import { calcularValorDepreciadoEquipo } from "./depreciacion.js";
-import { initSync as initSyncSupabase, getSyncStatus, guardarSesionRemota, leerSesionRemota, listarSesionesRemotas, revocarSesionesRemotas } from "./sync.js";
+import { initSync as initSyncSupabase, getSyncStatus, getEstadoSesionesRemotas, guardarSesionRemota, leerSesionRemota, listarSesionesRemotas, revocarSesionesRemotas, replaceCollectionInCloud } from "./sync.js";
 import {
   abrirPdfRef,
   detectarFormatoOrdenPdf,
@@ -88,8 +89,9 @@ import {
   validarClaveEliminacionMasiva,
   validarClaveMaestro,
   validarClaveSeguridad,
-  CUENTAS_ACCESO,
   obtenerListaUsuarios,
+  migrarClavesUsuarios,
+  guardarListaUsuarios,
   actualizarNivelAccesoUsuario,
   cambiarEstadoUsuario,
   crearUsuarioNuevo,
@@ -408,6 +410,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.warn("Sincronización inicial con /api/storage:", e);
   }
 
+  try { await migrarClavesUsuarios(); } catch (e) { console.warn("Migración de claves:", e); }
+
   try { await hidratarFotosEquipos(); } catch (e) { console.error("Error al hidratar fotos:", e); }
   try { inicializarTooltipsGlobales(); } catch (e) { console.error("Error en inicializarTooltipsGlobales:", e); }
   try { inicializarGlosarioYModo(); } catch (e) { console.error("Error en inicializarGlosarioYModo:", e); }
@@ -482,6 +486,7 @@ function iniciarSincronizacionMultiNavegador() {
     const tocaUsuarios = colecciones.length === 0 || colecciones.includes("usuarios");
     const tocaSesiones = colecciones.length === 0 || colecciones.includes("sesiones");
     if (tocaUsuarios) {
+      try { await migrarClavesUsuarios(); } catch (_) {}
       const estado = sincronizarSesionActivaUI({ mostrarAviso: true });
       if (!estado.activa) {
         clearTimeout(reintentoRemoto);
@@ -863,7 +868,7 @@ function inicializarAutenticacion() {
     const pwd = claveCustom !== null ? claveCustom : (inputPwd?.value || "");
     const recordar = checkRemember ? checkRemember.checked : false;
 
-    const res = iniciarSesion({
+    const res = await iniciarSesion({
       usuario: usr,
       clave: pwd,
       recordar
@@ -983,9 +988,13 @@ function construirRegistroSesionRemota(sesion, estado = {}) {
 async function registrarSesionRemotaActiva(motivo = "inicio") {
   const sesion = obtenerSesionActiva();
   if (!sesion?.sessionId || sessionRegistroEnCurso) return { ok: false };
+  if (getEstadoSesionesRemotas().disponible === false) return { ok: false, omitido: true };
   sessionRegistroEnCurso = true;
   try {
     const actual = await leerSesionRemota(sesion.sessionId);
+    if (!actual?.ok && getEstadoSesionesRemotas().disponible === false) {
+      return { ok: false, omitido: true };
+    }
     if (actual?.ok && actual.data && actual.data.activa === false) {
       manejarSesionRemotaInvalidada(actual.data.motivo_cierre || "revocada", sesion);
       return { ok: false, cerrada: true };
@@ -1004,6 +1013,7 @@ async function registrarSesionRemotaActiva(motivo = "inicio") {
 async function cerrarSesionRemotaActual(motivo = "logout") {
   const sesion = obtenerSesionActiva();
   if (!sesion?.sessionId) return;
+  if (getEstadoSesionesRemotas().disponible === false) return;
   try {
     const registro = construirRegistroSesionRemota(sesion, { activa: false, motivo_cierre: motivo, revocada_at: new Date().toISOString() });
     await guardarSesionRemota(registro);
@@ -1013,6 +1023,9 @@ async function cerrarSesionRemotaActual(motivo = "logout") {
 async function validarSesionRemotaActual({ silencioso = true } = {}) {
   const sesion = obtenerSesionActiva();
   if (!sesion?.sessionId) return { activa: !!sesion, motivo: "sin_sesion" };
+  if (getEstadoSesionesRemotas().disponible === false) {
+    return { activa: true, motivo: "control_no_disponible" };
+  }
   const res = await leerSesionRemota(sesion.sessionId);
   if (!res.ok) return { activa: true, motivo: "sin_conexion" };
   const remota = res.data;
@@ -1040,10 +1053,12 @@ function iniciarMonitoreoSesionRemota() {
   detenerMonitoreoSesionRemota();
   sessionHeartbeatTimer = setInterval(() => {
     if (!obtenerSesionActiva()) return;
+    if (getEstadoSesionesRemotas().disponible === false) return;
     registrarSesionRemotaActiva("heartbeat").catch(() => {});
   }, SESSION_HEARTBEAT_MS);
   sessionCheckTimer = setInterval(() => {
     if (!obtenerSesionActiva()) return;
+    if (getEstadoSesionesRemotas().disponible === false) return;
     validarSesionRemotaActual({ silencioso: true }).catch(() => {});
   }, SESSION_CHECK_MS);
 }
@@ -1297,30 +1312,62 @@ function estadoSesionRemota(s) {
 
 async function renderizarSesionesActivasUI(forzarRemoto = false) {
   const tbody = document.getElementById("tbody-sesiones-control");
-  if (!tbody) return;
+  const aviso = document.getElementById("sesiones-permiso-aviso");
+  if (!tbody) return { ok: false, motivo: "sin_panel" };
   const sesionActual = obtenerSesionActiva();
   if (!sesionActual || !esUsuarioMaestro()) {
     tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">Disponible solo para administrador.</td></tr>`;
-    return;
+    if (aviso) aviso.style.display = "none";
+    return { ok: false, motivo: "sin_permiso" };
   }
 
   let sesiones = [];
+  let consultaOk = false;
+  let errorConsulta = "";
+  const estadoPrevio = getEstadoSesionesRemotas();
+  const bloqueado = estadoPrevio.disponible === false;
+
   try {
-    const res = forzarRemoto ? await listarSesionesRemotas() : await listarSesionesRemotas();
-    sesiones = Array.isArray(res.data) ? res.data : [];
-    if (!res.ok && !sesiones.length) {
-      const local = localStorage.getItem("biomed_reb_sesiones");
-      sesiones = local ? JSON.parse(local) : [];
+    if (bloqueado && !forzarRemoto) {
+      errorConsulta = estadoPrevio.error || "";
+      try { sesiones = JSON.parse(localStorage.getItem("biomed_reb_sesiones") || "[]"); } catch (_) { sesiones = []; }
+    } else {
+      const res = await listarSesionesRemotas();
+      sesiones = Array.isArray(res.data) ? res.data : [];
+      consultaOk = res.ok === true;
+      if (!res.ok) errorConsulta = res.error || "";
+      if (!res.ok && !sesiones.length) {
+        const local = localStorage.getItem("biomed_reb_sesiones");
+        sesiones = local ? JSON.parse(local) : [];
+      }
     }
-  } catch (_) {
+  } catch (err) {
+    errorConsulta = err?.message || String(err);
     try { sesiones = JSON.parse(localStorage.getItem("biomed_reb_sesiones") || "[]"); } catch (_) { sesiones = []; }
+  }
+
+  const estado = getEstadoSesionesRemotas();
+  const sinPermisos = estado.disponible === false;
+  if (aviso) {
+    if (sinPermisos) {
+      aviso.style.display = "block";
+      aviso.innerHTML = `<strong>Control de sesiones no disponible.</strong> La tabla <code>sesiones</code> de Supabase no tiene permisos para la clave pública. Un administrador debe ejecutar el script <code>supabase/sesiones_setup.sql</code> en el editor SQL de Supabase y volver a pulsar <strong>Actualizar sesiones</strong>.`;
+    } else if (errorConsulta) {
+      aviso.style.display = "block";
+      aviso.innerHTML = `<strong>No se pudo consultar el control de sesiones.</strong> ${escapeHtml(errorConsulta)}. Se muestran los últimos datos guardados en este equipo.`;
+    } else {
+      aviso.style.display = "none";
+      aviso.textContent = "";
+    }
   }
 
   sesiones.sort((a, b) => new Date(b.ultimo_visto_at || b.inicio_at || 0).getTime() - new Date(a.ultimo_visto_at || a.inicio_at || 0).getTime());
   const visibles = sesiones.slice(0, 30);
   if (!visibles.length) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">No hay sesiones registradas todavía.</td></tr>`;
-    return;
+    tbody.innerHTML = consultaOk
+      ? `<tr><td colspan="6" style="text-align:center; padding:20px; color:#6b7280;">No hay sesiones registradas todavía.</td></tr>`
+      : `<tr><td colspan="6" style="text-align:center; padding:20px; color:#92400e;">No se pudo leer el registro de sesiones. ${escapeHtml(errorConsulta || "Revise la conexión con Supabase.")}</td></tr>`;
+    return { ok: consultaOk, sinPermisos, error: errorConsulta };
   }
 
   tbody.innerHTML = visibles.map(s => {
@@ -1345,6 +1392,7 @@ async function renderizarSesionesActivasUI(forzarRemoto = false) {
         <td data-label="Acción">${accion}</td>
       </tr>`;
   }).join("");
+  return { ok: consultaOk, sinPermisos, error: errorConsulta };
 }
 
 window.revocarSesionDispositivo = async function(sessionId) {
@@ -1371,6 +1419,16 @@ window.revocarSesionDispositivo = async function(sessionId) {
   }
 
   const listado = await listarSesionesRemotas();
+  if (!listado.ok && !(Array.isArray(listado.data) && listado.data.length)) {
+    mostrarToast(
+      listado.permisoDenegado
+        ? "La tabla de sesiones no tiene permisos en Supabase. Ejecute supabase/sesiones_setup.sql."
+        : (listado.error || "No se pudo consultar el control de sesiones."),
+      "warning"
+    );
+    renderizarSesionesActivasUI(true);
+    return;
+  }
   const sesiones = Array.isArray(listado.data) ? listado.data : [];
   const target = sesiones.find(s => String(s.id) === String(sessionId));
   if (!target) {
@@ -1378,7 +1436,16 @@ window.revocarSesionDispositivo = async function(sessionId) {
     return;
   }
   const ahora = new Date().toISOString();
-  await guardarSesionRemota({ ...target, activa: false, motivo_cierre: "revocada", revocada_at: ahora, revocada_por: sesionActual?.usuario || "admin" });
+  const cierre = await guardarSesionRemota({ ...target, activa: false, motivo_cierre: "revocada", revocada_at: ahora, revocada_por: sesionActual?.usuario || "admin" });
+  if (!cierre.ok) {
+    mostrarToast(
+      cierre.permisoDenegado
+        ? "La tabla de sesiones no tiene permisos en Supabase. Ejecute supabase/sesiones_setup.sql."
+        : "No se pudo cerrar la sesión remota.",
+      "warning"
+    );
+    return;
+  }
   addAuditLog("Seguridad / Acceso", "Sesión cerrada", `Sesión cerrada para @${target.usuario || "usuario"} (${target.dispositivo || "dispositivo"})`);
   mostrarToast("Sesión marcada para cierre. Se aplicará al sincronizar/verificar.", "info");
   renderizarSesionesActivasUI(true);
@@ -1399,7 +1466,16 @@ window.revocarMisOtrasSesiones = async function() {
   if (!confirmar) return;
   const res = await revocarSesionesRemotas({ usuarioId: sesion.id, usuario: sesion.usuario, exceptoSessionId: sesion.sessionId, motivo: "revocada", revocadaPor: sesion.usuario });
   addAuditLog("Seguridad / Acceso", "Revocación de sesiones", `Se cerraron otras sesiones de @${sesion.usuario}`);
-  mostrarToast(res.ok ? `Sesiones cerradas: ${res.afectadas || 0}.` : "No se pudo cerrar sesiones remotas.", res.ok ? "success" : "warning");
+  if (res.ok) {
+    mostrarToast(`Sesiones cerradas: ${res.afectadas || 0}.`, "success");
+  } else {
+    mostrarToast(
+      res.permisoDenegado
+        ? "La tabla de sesiones no tiene permisos en Supabase. Ejecute supabase/sesiones_setup.sql."
+        : (res.error || "No se pudo cerrar sesiones remotas."),
+      "warning"
+    );
+  }
   renderizarSesionesActivasUI(true);
 };
 
@@ -1487,9 +1563,9 @@ function configurarModalAutorizacionMaestro() {
   btnCerrar?.addEventListener("click", cerrarModalAuthMaestro);
   btnCancelar?.addEventListener("click", cerrarModalAuthMaestro);
 
-  function validarYEjecutarAutorizacion() {
+  async function validarYEjecutarAutorizacion() {
     const clave = inputClave?.value || "";
-    if (validarClaveSeguridad(clave)) {
+    if (await validarClaveSeguridad(clave)) {
       if (errTxt) errTxt.style.display = "none";
       const idTarget = equipoPendienteEliminarPersonal;
       cerrarModalAuthMaestro();
@@ -2043,25 +2119,21 @@ function inicializarUI() {
   if (inputBuscar) {
     inputBuscar.addEventListener("input", () => {
       clearTimeout(timerFiltroBuscar);
-      const valor = inputBuscar.value.trim();
-      if (validarClaveEliminacionMasiva(valor)) {
-        inputBuscar.value = "";
-        activarModoEliminacionMasiva();
-        return;
-      }
       timerFiltroBuscar = setTimeout(() => {
         cargarInventario({ soloTabla: true });
       }, 70);
     });
-    inputBuscar.addEventListener("keydown", (e) => {
+    inputBuscar.addEventListener("keydown", async (e) => {
       if (e.key === "Enter") {
         clearTimeout(timerFiltroBuscar);
         const valor = inputBuscar.value.trim();
-        if (validarClaveEliminacionMasiva(valor)) {
-          inputBuscar.value = "";
-          activarModoEliminacionMasiva();
-          return;
-        }
+        try {
+          if (await validarClaveEliminacionMasiva(valor)) {
+            inputBuscar.value = "";
+            activarModoEliminacionMasiva();
+            return;
+          }
+        } catch (_) {}
         cargarInventario({ soloTabla: true });
       }
     });
@@ -2215,6 +2287,189 @@ function inicializarUI() {
   });
 
   // ------------------------------------------------------------------------
+  // Respaldo y restauración de datos
+  // ------------------------------------------------------------------------
+  function leerJsonLocalStorage(clave, valorPorDefecto) {
+    try {
+      const raw = localStorage.getItem(clave);
+      return raw == null ? valorPorDefecto : JSON.parse(raw);
+    } catch (_) {
+      return valorPorDefecto;
+    }
+  }
+
+  function mostrarEstadoRespaldo(mensaje, tipo = "info") {
+    const el = document.getElementById("respaldo-estado");
+    if (!el) return;
+    const estilos = {
+      success: { bg: "#f0fdf4", border: "#bbf7d0", color: "#166534" },
+      warning: { bg: "#fffbeb", border: "#fde68a", color: "#92400e" },
+      error: { bg: "#fef2f2", border: "#fecaca", color: "#991b1b" },
+      info: { bg: "#eff6ff", border: "#bfdbfe", color: "#1e3a8a" }
+    };
+    const estilo = estilos[tipo] || estilos.info;
+    el.style.display = "block";
+    el.style.background = estilo.bg;
+    el.style.border = `1px solid ${estilo.border}`;
+    el.style.color = estilo.color;
+    el.textContent = mensaje;
+  }
+
+  function construirRespaldoAUDIMED() {
+    const usuarios = obtenerListaUsuarios().map(usuario => {
+      const copia = { ...usuario };
+      delete copia.clavesAceptadas;
+      return copia;
+    });
+    return {
+      formato: "audimed-respaldo",
+      version: 1,
+      aplicacion: "AUDIMED",
+      generado_at: new Date().toISOString(),
+      fotografias_incluidas: false,
+      datos: {
+        equipos: leerJsonLocalStorage("biomed_reb_equipos", []),
+        evaluaciones: leerJsonLocalStorage("biomed_reb_evaluaciones", []),
+        anexos: leerJsonLocalStorage("biomed_reb_anexos", {}),
+        usuarios,
+        logs: getAuditLogs(),
+        escenarios_pagem: getEscenariosPagem()
+      }
+    };
+  }
+
+  function descargarRespaldoAUDIMED() {
+    try {
+      const respaldo = construirRespaldoAUDIMED();
+      const texto = JSON.stringify(respaldo, null, 2);
+      const blob = new Blob([texto], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const enlace = document.createElement("a");
+      const ahora = new Date();
+      const sello = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, "0")}-${String(ahora.getDate()).padStart(2, "0")}_${String(ahora.getHours()).padStart(2, "0")}-${String(ahora.getMinutes()).padStart(2, "0")}`;
+      enlace.href = url;
+      enlace.download = `AUDIMED_respaldo_${sello}.json`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      const equipos = Array.isArray(respaldo.datos.equipos) ? respaldo.datos.equipos.length : 0;
+      mostrarEstadoRespaldo(`Respaldo descargado correctamente (${equipos} equipos).`, "success");
+      addAuditLog("Seguridad / Acceso", "Respaldo de datos descargado", `Equipos: ${equipos}; usuarios: ${respaldo.datos.usuarios.length}`);
+      mostrarToast("Respaldo descargado.", "success");
+    } catch (err) {
+      mostrarEstadoRespaldo(err?.message || "No se pudo generar el respaldo.", "error");
+      mostrarToast("No se pudo generar el respaldo.", "error");
+    }
+  }
+
+  async function restaurarRespaldoDesdeArchivo(archivo) {
+    if (!archivo) return;
+    try {
+      const texto = await archivo.text();
+      const respaldo = JSON.parse(texto);
+      const datos = respaldo?.datos;
+      if (respaldo?.formato !== "audimed-respaldo" || !datos || typeof datos !== "object") {
+        throw new Error("El archivo no tiene el formato de respaldo de AUDIMED.");
+      }
+      const equipos = Array.isArray(datos.equipos) ? datos.equipos : [];
+      const evaluaciones = Array.isArray(datos.evaluaciones) ? datos.evaluaciones : [];
+      const usuarios = Array.isArray(datos.usuarios) ? datos.usuarios : [];
+      const anexos = datos.anexos && typeof datos.anexos === "object" && !Array.isArray(datos.anexos) ? datos.anexos : {};
+      const logs = Array.isArray(datos.logs) ? datos.logs : [];
+      const escenarios = Array.isArray(datos.escenarios_pagem) ? datos.escenarios_pagem : [];
+
+      if (!usuarios.length) {
+        throw new Error("El respaldo no contiene cuentas de usuario. No se puede restaurar sin acceso al sistema.");
+      }
+
+      const confirmar = await mostrarModalConfirmacion({
+        tipo: "peligro",
+        titulo: "Restaurar respaldo de datos",
+        subtitulo: "Esta acción reemplaza el inventario compartido",
+        mensaje: `Se reemplazarán los datos actuales por: ${equipos.length} equipos, ${evaluaciones.length} evaluaciones, ${Object.keys(anexos).length} anexos y ${usuarios.length} cuentas. Las fotografías locales no se modifican. ¿Desea continuar?`,
+        textoConfirmar: "Sí, restaurar respaldo",
+        textoCancelar: "Cancelar",
+        colorConfirmar: "#dc2626"
+      });
+      if (!confirmar) return;
+
+      mostrarEstadoRespaldo("Restaurando datos...", "info");
+
+      localStorage.setItem("biomed_reb_equipos", JSON.stringify(equipos));
+      localStorage.setItem("biomed_reb_evaluaciones", JSON.stringify(evaluaciones));
+      localStorage.setItem("biomed_reb_anexos", JSON.stringify(anexos));
+      localStorage.setItem("biomed_reb_logs", JSON.stringify(logs));
+      localStorage.setItem("biomed_reb_escenarios_pagem", JSON.stringify(escenarios));
+      localStorage.setItem("biomed_reb_datos_timestamp", String(Date.now()));
+      localStorage.setItem("biomed_reb_lista_usuarios", JSON.stringify(usuarios));
+
+      invalidarCacheEquipos();
+      await migrarClavesUsuarios();
+      const usuariosFinales = obtenerListaUsuarios();
+
+      guardarEnBackendServer({
+        equipos,
+        evaluaciones,
+        anexos,
+        usuarios: usuariosFinales,
+        logs,
+        escenarios_pagem: escenarios
+      });
+
+      const nube = [];
+      for (const [coleccion, valor] of [
+        ["equipos", equipos],
+        ["evaluaciones", evaluaciones],
+        ["anexos", anexos],
+        ["usuarios", usuariosFinales]
+      ]) {
+        try {
+          const res = await replaceCollectionInCloud(coleccion, valor);
+          nube.push({ coleccion, ...res });
+        } catch (err) {
+          nube.push({ coleccion, ok: false, error: err?.message });
+        }
+      }
+
+      _paginaTablaInventario = PASO_TABLA_INVENTARIO;
+      _paginaMovilInventario = PASO_MOVIL_INVENTARIO;
+      _mostrarTodosInventario = false;
+      try { await hidratarFotosEquipos(); } catch (_) {}
+      refrescarVistasActuales();
+      addAuditLog("Seguridad / Acceso", "Respaldo restaurado", `Equipos: ${equipos.length}; evaluaciones: ${evaluaciones.length}; usuarios: ${usuarios.length}`);
+      try { sincronizarSesionActivaUI({ mostrarAviso: true }); } catch (_) {}
+      renderizarPanelControlMaestro();
+
+      const fallos = nube.filter(r => !r.ok);
+      if (fallos.length) {
+        mostrarEstadoRespaldo(`Datos restaurados en este equipo. No se pudieron publicar en la nube: ${fallos.map(f => f.coleccion).join(", ")}.`, "warning");
+        mostrarToast("Respaldo restaurado localmente; revise la sincronización con la nube.", "warning");
+      } else {
+        mostrarEstadoRespaldo(`Respaldo restaurado y publicado en la nube: ${equipos.length} equipos, ${evaluaciones.length} evaluaciones y ${usuarios.length} cuentas.`, "success");
+        mostrarToast("Respaldo restaurado correctamente.", "success");
+      }
+    } catch (err) {
+      mostrarEstadoRespaldo(err?.message || "No se pudo restaurar el respaldo.", "error");
+      mostrarToast(err?.message || "No se pudo restaurar el respaldo.", "error");
+    }
+  }
+
+  document.getElementById("btn-descargar-respaldo")?.addEventListener("click", descargarRespaldoAUDIMED);
+  document.getElementById("btn-restaurar-respaldo")?.addEventListener("click", () => {
+    const input = document.getElementById("input-restaurar-respaldo");
+    if (input) {
+      input.value = "";
+      input.click();
+    }
+  });
+  document.getElementById("input-restaurar-respaldo")?.addEventListener("change", async (e) => {
+    const archivo = e.target.files?.[0];
+    if (archivo) await restaurarRespaldoDesdeArchivo(archivo);
+    e.target.value = "";
+  });
+
+  // ------------------------------------------------------------------------
   // Panel de Control Maestro y Auditoría
   // ------------------------------------------------------------------------
   document.getElementById("btn-refrescar-panel-control")?.addEventListener("click", async () => {
@@ -2224,8 +2479,14 @@ function inicializarUI() {
   });
 
   document.getElementById("btn-refrescar-sesiones")?.addEventListener("click", async () => {
-    await renderizarSesionesActivasUI(true);
-    mostrarToast("Sesiones actualizadas.");
+    const resultado = await renderizarSesionesActivasUI(true);
+    if (resultado?.sinPermisos) {
+      mostrarToast("La tabla de sesiones no tiene permisos en Supabase. Ejecute supabase/sesiones_setup.sql.", "warning");
+    } else if (resultado?.ok === false) {
+      mostrarToast("No se pudo consultar el control de sesiones.", "warning");
+    } else {
+      mostrarToast("Sesiones actualizadas.");
+    }
   });
 
   document.getElementById("btn-cerrar-otras-sesiones-propias")?.addEventListener("click", async () => {
@@ -2283,7 +2544,7 @@ function inicializarUI() {
   btnCerrarModalUsr?.addEventListener("click", cerrarModalCrearUsuario);
   btnCancelModalUsr?.addEventListener("click", cerrarModalCrearUsuario);
 
-  btnGuardarModalUsr?.addEventListener("click", () => {
+  btnGuardarModalUsr?.addEventListener("click", async () => {
     const nombre = document.getElementById("nuevo-usr-nombre")?.value?.trim() || "";
     const usuario = document.getElementById("nuevo-usr-usuario")?.value?.trim() || "";
     const clave = document.getElementById("nuevo-usr-clave")?.value?.trim() || "";
@@ -2308,7 +2569,7 @@ function inicializarUI() {
     }
 
     try {
-      const nuevo = crearUsuarioNuevo({
+      const nuevo = await crearUsuarioNuevo({
         nombre,
         usuario,
         clave,
@@ -2602,15 +2863,31 @@ function inicializarUI() {
 
 let _mostrarTodosInventario = false;
 let _filtroAreaActiva = "";
+const PASO_TABLA_INVENTARIO = 120;
+const PASO_MOVIL_INVENTARIO = 24;
+let _paginaTablaInventario = PASO_TABLA_INVENTARIO;
+let _paginaMovilInventario = PASO_MOVIL_INVENTARIO;
 
 window.seleccionarAreaFiltro = function(areaKey) {
   _filtroAreaActiva = areaKey || "";
   _mostrarTodosInventario = false;
+  _paginaTablaInventario = PASO_TABLA_INVENTARIO;
+  _paginaMovilInventario = PASO_MOVIL_INVENTARIO;
   cargarInventario({ mantenerVerTodos: false });
 };
 
 window.cargarTodosEquiposInventario = function() {
   _mostrarTodosInventario = true;
+  cargarInventario({ soloTabla: true, mantenerVerTodos: true });
+};
+
+window.mostrarMasInventario = function() {
+  _paginaTablaInventario += PASO_TABLA_INVENTARIO;
+  cargarInventario({ soloTabla: true, mantenerVerTodos: true });
+};
+
+window.mostrarMasInventarioMovil = function() {
+  _paginaMovilInventario += PASO_MOVIL_INVENTARIO;
   cargarInventario({ soloTabla: true, mantenerVerTodos: true });
 };
 
@@ -2786,6 +3063,8 @@ export function cargarInventario(options = {}) {
     if (filtroKey !== filtroInventarioActualKey) {
       filtroInventarioActualKey = filtroKey;
       if (modoEliminacionMasiva) seleccionEliminacion.clear();
+      _paginaTablaInventario = PASO_TABLA_INVENTARIO;
+      _paginaMovilInventario = PASO_MOVIL_INVENTARIO;
     }
     inventarioFiltradoActual = equipos;
     actualizarBarraEliminacionMasiva();
@@ -2882,10 +3161,13 @@ export function cargarInventario(options = {}) {
       return;
     }
 
-    // Estrategia de renderizado de alta velocidad para catálogos masivos (+1000 equipos)
-    const limiteVista = 120;
-    const debePaginar = !q && !_mostrarTodosInventario && equipos.length > limiteVista;
-    const equiposAMostrar = debePaginar ? equipos.slice(0, limiteVista) : equipos;
+    // Renderizado incremental: la tabla y las tarjetas móviles crecen por páginas
+    // para no construir miles de nodos ocultos de una sola vez.
+    const limiteTabla = _mostrarTodosInventario ? equipos.length : _paginaTablaInventario;
+    const equiposTabla = equipos.slice(0, Math.max(limiteTabla, 0));
+    const equiposCards = equipos.slice(0, Math.max(_paginaMovilInventario, 0));
+    const debePaginarTabla = equiposTabla.length < equipos.length;
+    const debePaginarMovil = equiposCards.length < equipos.length;
 
     const grpDescMap = {
       G1: "Grupo 1 (REB > 1.0): Condición crítica. Reemplazo urgente e inmediato.",
@@ -2894,7 +3176,7 @@ export function cargarInventario(options = {}) {
       G4: "Grupo 4 (REB < 0.50): Buenas condiciones operativas. Reevaluación en 4 años."
     };
 
-    const rowsHtml = equiposAMostrar.map((eq, i) => {
+    const rowsHtml = equiposTabla.map((eq, i) => {
       // Uso directo de valores ya calculados para evitar ejecutar algoritmos pesados en miles de filas
       let rebVal = eq.reb_resultado;
       let grp = eq.grupo_prioridad;
@@ -2983,7 +3265,7 @@ export function cargarInventario(options = {}) {
       `;
     }).join("");
 
-    const cardsHtml = equiposAMostrar.map((eq, i) => {
+    const cardsHtml = equiposCards.map((eq, i) => {
       let rebVal = eq.reb_resultado;
       let grp = eq.grupo_prioridad;
       let esEstimado = eq.es_estimado;
@@ -3034,28 +3316,32 @@ export function cargarInventario(options = {}) {
         </article>`;
     }).join("");
 
-    const paginador = debePaginar ? `
+    const restantesMovil = Math.max(equipos.length - equiposCards.length, 0);
+    const paginadorMovil = debePaginarMovil ? `
       <div class="inventario-load-more">
-        <span>Mostrando los primeros 120 de <strong>${equipos.length}</strong> equipos.</span>
-        <button type="button" class="btn btn-sm btn-secondary" onclick="window.cargarTodosEquiposInventario()">Cargar todos (${equipos.length})</button>
-      </div>` : "";
+        <span>Mostrando <strong>${equiposCards.length}</strong> de <strong>${equipos.length}</strong> equipos.</span>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="window.mostrarMasInventarioMovil()">Ver ${Math.min(PASO_MOVIL_INVENTARIO, restantesMovil)} más</button>
+      </div>` : `
+      <div class="inventario-load-more inventario-load-more-completo">
+        <span>Mostrando los <strong>${equipos.length}</strong> equipos del filtro actual.</span>
+      </div>`;
 
-    if (debePaginar) {
+    if (debePaginarTabla) {
+      const restantesTabla = Math.max(equipos.length - equiposTabla.length, 0);
       tbody.innerHTML = rowsHtml + `
         <tr id="tr-cargar-mas-inventario">
           <td colspan="9" style="text-align: center; padding: 14px; background: #f8fafc; border-top: 2px solid #e2e8f0;">
-            <span style="font-size: 13px; color: #64748b; margin-right: 12px;">Mostrando los primeros 120 de <strong>${equipos.length}</strong> equipos registrados.</span>
-            <button type="button" class="btn btn-sm btn-secondary" onclick="window.cargarTodosEquiposInventario()" style="display: inline-flex; align-items: center; gap: 6px;">
-              <span>Cargar todos los equipos (${equipos.length})</span>
+            <span style="font-size: 13px; color: #64748b; margin-right: 12px;">Mostrando <strong>${equiposTabla.length}</strong> de <strong>${equipos.length}</strong> equipos registrados.</span>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="window.mostrarMasInventario()" style="display: inline-flex; align-items: center; gap: 6px;">
+              <span>Ver ${Math.min(PASO_TABLA_INVENTARIO, restantesTabla)} más</span>
             </button>
           </td>
         </tr>
       `;
-      if (cards) cards.innerHTML = cardsHtml + paginador;
     } else {
       tbody.innerHTML = rowsHtml;
-      if (cards) cards.innerHTML = cardsHtml;
     }
+    if (cards) cards.innerHTML = cardsHtml + paginadorMovil;
     renderizarChipsFiltrosInventario(q, grupo, area);
   } catch (err) {
     console.error("Error al cargar inventario:", err);
@@ -9123,7 +9409,10 @@ import("./sync.js").then((sync) => {
   });
 
   // Auto-init on load
-  sync.initSync().then(() => refrescarEstadoSync()).catch(() => refrescarEstadoSync());
+  sync.initSync().then(async () => {
+    try { await migrarClavesUsuarios(); } catch (_) {}
+    refrescarEstadoSync();
+  }).catch(() => refrescarEstadoSync());
 }).catch(err => console.error("Sync module error:", err));
 
 

@@ -27,6 +27,39 @@ let suscrito = false;
 let huellas = {};
 let enviados = {};
 let esperas = {};
+let estadoSesiones = { disponible: null, error: null, verificadoEn: 0, avisoEmitido: false };
+
+function clasificarErrorDeSesiones(error) {
+  const mensaje = String(error?.message || error?.details || error || "");
+  return /permission denied|42501|401|403|row-level security|jwt/i.test(mensaje);
+}
+
+function marcarSesionesDisponibles() {
+  estadoSesiones = { disponible: true, error: null, verificadoEn: Date.now(), avisoEmitido: false };
+}
+
+function marcarSesionesConError(error) {
+  const mensaje = String(error?.message || error || "Error de conexión");
+  const permisoDenegado = clasificarErrorDeSesiones(error);
+  const primerAviso = !estadoSesiones.avisoEmitido || estadoSesiones.disponible !== (permisoDenegado ? false : estadoSesiones.disponible);
+  estadoSesiones = {
+    disponible: permisoDenegado ? false : estadoSesiones.disponible,
+    error: mensaje,
+    verificadoEn: Date.now(),
+    avisoEmitido: true
+  };
+  if (permisoDenegado) {
+    if (primerAviso) {
+      console.warn("Control de sesiones no disponible: la tabla 'sesiones' no tiene permisos para el rol anon. Ejecute el script SQL de configuración.");
+    }
+  } else {
+    console.warn("No se pudo consultar el control de sesiones:", mensaje);
+  }
+}
+
+export function getEstadoSesionesRemotas() {
+  return { ...estadoSesiones };
+}
 
 export async function initSupabase() {
   if (supabase) return { ok: true };
@@ -97,6 +130,48 @@ export async function pushToCloud(collection, data) {
   }
 }
 
+export async function replaceCollectionInCloud(collection, data) {
+  if (!ready) await initSupabase();
+  if (!ready || !supabase) return { ok: false, error: "No conectado" };
+  try {
+    const filas = aFilas(collection, data);
+    const idsNuevos = new Set(filas.map(f => String(f.id)));
+
+    const existentes = [];
+    let ultimo = null;
+    while (true) {
+      let consulta = supabase.from(collection).select("id").order("id").limit(PAGINA);
+      if (ultimo !== null) consulta = consulta.gt("id", ultimo);
+      const { data: paginas, error } = await consulta;
+      if (error) throw error;
+      if (!paginas || paginas.length === 0) break;
+      paginas.forEach(f => existentes.push(String(f.id)));
+      ultimo = paginas[paginas.length - 1].id;
+      if (paginas.length < PAGINA) break;
+    }
+
+    const borrar = existentes.filter(id => !idsNuevos.has(id));
+    for (let i = 0; i < borrar.length; i += LOTE) {
+      const { error } = await supabase.from(collection).delete().in("id", borrar.slice(i, i + LOTE));
+      if (error) throw error;
+    }
+
+    for (let i = 0; i < filas.length; i += LOTE) {
+      const lote = filas.slice(i, i + LOTE);
+      const { error } = await supabase.from(collection).upsert(lote, { onConflict: "id" });
+      if (error) throw error;
+    }
+
+    const mapa = new Map();
+    filas.forEach(f => mapa.set(String(f.id), canonico(f.datos)));
+    enviados[collection] = mapa;
+    return { ok: true, enviadas: filas.length, borrados: borrar.length };
+  } catch (err) {
+    console.error(`replaceCollectionInCloud(${collection}) error:`, err);
+    return { ok: false, error: err?.message };
+  }
+}
+
 export async function deleteFromCloud(collection, ids) {
   if (!ready || !supabase) return { ok: false, error: "No conectado" };
   const lista = (ids || []).map(String);
@@ -154,9 +229,11 @@ export async function leerSesionRemota(sessionId) {
   try {
     const { data, error } = await supabase.from("sesiones").select("id, datos, actualizado").eq("id", String(sessionId)).maybeSingle();
     if (error) throw error;
+    marcarSesionesDisponibles();
     return { ok: true, data: data?.datos || null };
   } catch (err) {
-    return { ok: false, error: err?.message, data: null };
+    marcarSesionesConError(err);
+    return { ok: false, error: err?.message, data: null, permisoDenegado: clasificarErrorDeSesiones(err) };
   }
 }
 
@@ -167,9 +244,11 @@ export async function guardarSesionRemota(session) {
     const { error } = await supabase.from("sesiones").upsert([fila], { onConflict: "id" });
     if (error) throw error;
     registroEnviados("sesiones").set(String(session.id), canonico(session));
+    marcarSesionesDisponibles();
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: err?.message };
+    marcarSesionesConError(err);
+    return { ok: false, error: err?.message, permisoDenegado: clasificarErrorDeSesiones(err) };
   }
 }
 
@@ -191,9 +270,11 @@ export async function listarSesionesRemotas() {
     }
     const sesiones = filas.map(f => ({ ...(f.datos || {}), id: f.id, _actualizado: f.actualizado })).filter(Boolean);
     guardarLocal("sesiones", sesiones);
+    marcarSesionesDisponibles();
     return { ok: true, data: sesiones };
   } catch (err) {
-    return { ok: false, error: err?.message, data: [] };
+    marcarSesionesConError(err);
+    return { ok: false, error: err?.message, data: [], permisoDenegado: clasificarErrorDeSesiones(err) };
   }
 }
 
@@ -201,6 +282,9 @@ export async function revocarSesionesRemotas({ usuarioId = null, usuario = null,
   if (!ready) await initSupabase();
   if (!ready || !supabase) return { ok: false, error: "No conectado" };
   const listado = await listarSesionesRemotas();
+  if (!listado.ok && !(Array.isArray(listado.data) && listado.data.length)) {
+    return { ok: false, error: listado.error || "No se pudo leer el control de sesiones", permisoDenegado: listado.permisoDenegado };
+  }
   const sesiones = Array.isArray(listado.data) ? listado.data : [];
   const ahora = new Date().toISOString();
   const objetivoUsuario = String(usuario || "").toLowerCase();
@@ -278,7 +362,12 @@ function avisarCambios(colecciones) {
   }
 }
 
+function coleccionBloqueada(collection) {
+  return collection === "sesiones" && estadoSesiones.disponible === false;
+}
+
 async function sincronizarInicial(collection) {
+  if (coleccionBloqueada(collection)) return false;
   const res = await pullFromCloud(collection);
   if (!res.ok) throw new Error(res.error || `No se pudo leer ${collection}`);
   if (estaVacio(res.data)) {
@@ -293,6 +382,7 @@ async function sincronizarInicial(collection) {
 }
 
 async function refrescarColeccion(collection) {
+  if (coleccionBloqueada(collection)) return false;
   const res = await pullFromCloud(collection);
   if (!res.ok) throw new Error(res.error || `No se pudo leer ${collection}`);
   return guardarLocal(collection, res.data);
@@ -309,6 +399,7 @@ function refrescarEspaciado(collection) {
 
 function suscribirCambios() {
   for (const collection of Object.keys(TABLAS)) {
+    if (coleccionBloqueada(collection)) continue;
     const channel = supabase.channel(`${collection}_rt_${Date.now()}`);
     channel.on("postgres_changes", { event: "*", schema: "public", table: collection }, () => {
       refrescarEspaciado(collection);
@@ -325,6 +416,7 @@ async function sondear() {
   if (!ready) return;
   const cambiados = [];
   for (const collection of Object.keys(TABLAS)) {
+    if (coleccionBloqueada(collection)) continue;
     try {
       const h = await huella(collection);
       if (h !== huellas[collection]) {
@@ -343,6 +435,7 @@ export async function sincronizarTodo() {
   try {
     const cambiados = [];
     for (const collection of Object.keys(TABLAS)) {
+      if (coleccionBloqueada(collection)) continue;
       try {
         if (await sincronizarInicial(collection)) cambiados.push(collection);
       } catch (err) {
@@ -351,6 +444,7 @@ export async function sincronizarTodo() {
       }
     }
     for (const collection of Object.keys(TABLAS)) {
+      if (coleccionBloqueada(collection)) continue;
       try {
         huellas[collection] = await huella(collection);
       } catch (_) {}
